@@ -1,0 +1,22 @@
+package com.sipl.mspvl.response;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+
+import com.sipl.mspvl.dtos.SunSimulatorDto;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+public class SunSimulatorApiResponse {
+    private SunSimulatorDto sunSimulatorDto;
+    private List<SunSimulatorDto> sunSimulatorDtos;
+    private HttpStatus status;
+    private String message;
+    private boolean error;
+}

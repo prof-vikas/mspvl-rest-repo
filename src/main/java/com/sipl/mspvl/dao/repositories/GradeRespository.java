@@ -1,0 +1,26 @@
+package com.sipl.mspvl.dao.repositories;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.CrudRepository;
+
+import com.sipl.mspvl.dao.entities.Grade;
+
+public interface GradeRespository extends CrudRepository<Grade, Integer> {
+    @Query("select g from Grade g where g.name=?1")
+    Grade findGradeByName(String name);
+
+    @Query(nativeQuery = true, value = "select * from dbo.grade_master where active = 'true' order by grade")
+    List<Grade> findAll();
+
+    @Query("select g from Grade g where g.id=?1 and g.active =true")
+    Optional<Grade> findById(Integer gradeId);
+
+    @Query("select g from Grade g where g.id=?1 and g.active =true")
+    Optional<Grade> updateGrade(Integer gradeId);
+
+    @Query("select g from Grade g where g.name='F'")
+    Grade getFailedGradeName();
+}

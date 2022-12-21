@@ -1,0 +1,186 @@
+package com.sipl.mspvl.dao.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
+import com.sipl.mspvl.dao.repositories.ElectricalDefectCodeRespository;
+import com.sipl.mspvl.dtos.ElectricalDefectCodeDto;
+import com.sipl.mspvl.mappers.ElectricalDefectCodeMapper;
+import com.sipl.mspvl.response.ElectricalDefectCodeApiResponse;
+
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@CacheConfig(cacheNames = "electricaldefectcode")
+public class ElectricalDefectCodeService {
+    @Autowired
+    private ElectricalDefectCodeRespository electricalDefectCodeRespository;
+
+    @Autowired
+    private ElectricalDefectCodeMapper electricalDefectCodeMapper;
+
+    @Cacheable
+    public ElectricalDefectCodeApiResponse getAll() {
+	try {
+	    log.info("ElectricalDefectCode getAll endpoint");
+	    final List<ElectricalDefectCode> electricalDefectCodeList = (List<ElectricalDefectCode>) electricalDefectCodeRespository
+		    .findAll();
+	    log.debug("ElectricalDefectCode getAll response: " + electricalDefectCodeList);
+	    if (null != electricalDefectCodeList) {
+		final ElectricalDefectCodeApiResponse electricalDefectCodeApiResponse = new ElectricalDefectCodeApiResponse(
+			null, electricalDefectCodeMapper.mapElectricalDefectCodesToElectricalDefectCodeDtos(
+				electricalDefectCodeList),
+			HttpStatus.OK, "ElectricalDefectCode list found", false);
+		log.debug("Sending getAll response: " + electricalDefectCodeApiResponse);
+		return electricalDefectCodeApiResponse;
+	    }
+	    log.info("ElectricalDefectCode getAll: no records found");
+	    return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.NOT_FOUND,
+		    "ElectricalDefectCode list Not found", true);
+	} catch (final org.hibernate.exception.JDBCConnectionException e) {
+	    log.error("ElectricalDefectCode getAll JDBCConnectionException: ", e);
+	} catch (final Exception e) {
+	    log.error("ElectricalDefectCode getAll Exception: ", e);
+	}
+	return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
+    }
+
+    @Cacheable
+    public ElectricalDefectCodeApiResponse getById(int electricalDefectCodeId) {
+	log.info("In ElectricalDefectCode getById method ID: " + electricalDefectCodeId);
+	try {
+	    final Optional<ElectricalDefectCode> electricalDefectCodeIdFetchedFromDb = electricalDefectCodeRespository
+		    .findById(electricalDefectCodeId);
+	    log.debug("ElectricalDefectCode getById response: " + electricalDefectCodeIdFetchedFromDb);
+	    if (electricalDefectCodeIdFetchedFromDb.isPresent()) {
+		final ElectricalDefectCodeDto electricalDefectCodeDto = electricalDefectCodeMapper
+			.mapElectricalDefectCodeToElectricalDefectCodeDto(electricalDefectCodeIdFetchedFromDb.get());
+		log.debug("Sending ElectricalDefectCodeIdFetchedFromDb response: " + electricalDefectCodeDto);
+		return new ElectricalDefectCodeApiResponse(electricalDefectCodeDto, null, HttpStatus.OK,
+			"ElectricalDefectCodeId fetched", false);
+	    } else {
+		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.NOT_FOUND,
+			"ElectricalDefectCodeId doesn't exists", true);
+	    }
+	} catch (final org.hibernate.exception.JDBCConnectionException e) {
+	    log.error("ElectricalDefectCode getAll JDBCConnectionException:", e);
+	} catch (final Exception e) {
+	    log.error("ElectricalDefectCode getAll Exception: ", e);
+	}
+	return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
+    }
+
+    @CacheEvict(allEntries = true)
+    public ElectricalDefectCodeApiResponse add(ElectricalDefectCodeDto electricalDefectCodeDtoToBeAdded) {
+	try {
+	    log.info("In ElectricalDefectCode AddEndpointCalled : " + electricalDefectCodeDtoToBeAdded);
+	    final ElectricalDefectCode electricalDefectCodeFetchedFromDb = electricalDefectCodeRespository
+		    .findElectricalDefectByCode(electricalDefectCodeDtoToBeAdded.getCode());
+	    log.info("ElectricalDefectCode from Database is " + electricalDefectCodeFetchedFromDb);
+	    if (electricalDefectCodeFetchedFromDb != null) {
+		if (!electricalDefectCodeFetchedFromDb.getActive()) {
+		    electricalDefectCodeFetchedFromDb.setActive(true);
+		    electricalDefectCodeFetchedFromDb.setDescription(electricalDefectCodeDtoToBeAdded.getDescription());
+		    final ElectricalDefectCode activatedElectricalDefectCode = electricalDefectCodeRespository
+			    .save(electricalDefectCodeFetchedFromDb);
+		    log.debug("Activated ElectricalDefectCode : " + activatedElectricalDefectCode);
+		    return new ElectricalDefectCodeApiResponse(
+			    electricalDefectCodeMapper
+				    .mapElectricalDefectCodeToElectricalDefectCodeDto(activatedElectricalDefectCode),
+			    null, HttpStatus.CREATED, "ElectricalDefectCode added successfully", false);
+		} else
+		    log.error("Grade already exists : " + electricalDefectCodeDtoToBeAdded);
+		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.ALREADY_REPORTED,
+			"ElectricalDefectCode already exists", true);
+
+	    } else {
+
+		ElectricalDefectCode electricalDefectCodeMappedFromUi = electricalDefectCodeMapper
+			.mapElectricalDefectCodeDtoToElectricalDefectCode(electricalDefectCodeDtoToBeAdded);
+		electricalDefectCodeMappedFromUi.setActive(true);
+		electricalDefectCodeMappedFromUi.setCreationTime(LocalDateTime.now());
+		ElectricalDefectCode electricalDefectCodeSavedToDb = electricalDefectCodeRespository
+			.save(electricalDefectCodeMappedFromUi);
+		log.info(" Electrical Defect Code Saved  to Db : " + electricalDefectCodeSavedToDb);
+		return new ElectricalDefectCodeApiResponse(
+			electricalDefectCodeMapper
+				.mapElectricalDefectCodeToElectricalDefectCodeDto(electricalDefectCodeSavedToDb),
+			null, HttpStatus.CREATED, "ElectricalDefectCode added successfully", false);
+
+	    }
+	} catch (final org.hibernate.exception.JDBCConnectionException e) {
+	    log.error("Database connectivity error,Name: " + ", Error: ", e);
+	}
+	return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
+    }
+
+//    @CacheEvict(allEntries = true)
+//    public ElectricalDefectCodeApiResponse updateElectricalDefectCode(ElectricalDefectCodeDto electricalDefectCodeDto) {
+//        try {
+//            final Optional<ElectricalDefectCode> optionalElectricalDefectCodeFetchedFromDb = electricalDefectCodeRespository
+//                    .findById(electricalDefectCodeDto.getId());
+//            if (optionalElectricalDefectCodeFetchedFromDb.isPresent()) {
+//                ElectricalDefectCode electricalDefectCodeFetchedFromDb = optionalElectricalDefectCodeFetchedFromDb
+//                        .get();
+//                electricalDefectCodeFetchedFromDb.setCode(electricalDefectCodeDto.getCode());
+//                electricalDefectCodeFetchedFromDb.setDescription(electricalDefectCodeDto.getDescription());
+//                final ElectricalDefectCode electricalDefectCodeUpdatedToDb = electricalDefectCodeRespository
+//                        .save(electricalDefectCodeFetchedFromDb);
+//                log.info("ElectricalDefectCode details updated " + electricalDefectCodeUpdatedToDb);
+//                return new ElectricalDefectCodeApiResponse(
+//                        electricalDefectCodeMapper
+//                                .mapElectricalDefectCodeToElectricalDefectCodeDto(electricalDefectCodeUpdatedToDb),
+//                        null, HttpStatus.OK, "ElectricalDefectCode updated successfully", false);
+//            } else {
+//                log.error("ElectricalDefectCode Id does not exists ElectricalDefectCode ID"
+//                        );
+//                return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.NOT_FOUND,
+//                        "ElectricalDefectCode ID does not exists", true);
+//            }
+//        } catch (final org.hibernate.exception.JDBCConnectionException e) {
+//            log.error(
+//                    "Database connectivity error against ElectricalDefectCode ID: " + electricalDefectCodeDto.getId());
+//            return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error",
+//                    true);
+//        }
+//    }
+
+    @CacheEvict(allEntries = true)
+    public ElectricalDefectCodeApiResponse deleteById(int electricalDefectCodeId) {
+	log.info("In ElectricalDefectCode deleteById method ID: " + electricalDefectCodeId);
+	try {
+	    final Optional<ElectricalDefectCode> electricalDefectCodeIdFetchedFromDb = electricalDefectCodeRespository
+		    .findById(electricalDefectCodeId);
+	    log.debug("ElectricalDefectCode deleteById response: " + electricalDefectCodeIdFetchedFromDb);
+	    if (electricalDefectCodeIdFetchedFromDb.isPresent()) {
+		ElectricalDefectCode electricalDefectCodeFromDb = electricalDefectCodeIdFetchedFromDb.get();
+		electricalDefectCodeFromDb.setActive(false);
+		electricalDefectCodeRespository.save(electricalDefectCodeFromDb);
+		log.info("Updated ELectricalDefectCode with id: " + electricalDefectCodeId + ", active set to false");
+		final ElectricalDefectCodeDto electricalDefectCodeDto = electricalDefectCodeMapper
+			.mapElectricalDefectCodeToElectricalDefectCodeDto(electricalDefectCodeFromDb);
+		log.info("Sending updated ElectricalDefectCodeIdFetchedFromDb response: " + electricalDefectCodeDto);
+		return new ElectricalDefectCodeApiResponse(electricalDefectCodeDto, null, HttpStatus.OK,
+			"ElectricalDefectCodeId deleted successfully", false);
+	    } else {
+		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.NOT_FOUND,
+			"ElectricalDefectCodeId doesn't exists", true);
+	    }
+	} catch (final org.hibernate.exception.JDBCConnectionException e) {
+	    log.error("ElectricalDefectCode getAll JDBCConnectionException:", e);
+	} catch (final Exception e) {
+	    log.error("ElectricalDefectCode getAll Exception: ", e);
+	}
+	return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
+    }
+}

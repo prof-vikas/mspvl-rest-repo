@@ -1,0 +1,21 @@
+package com.sipl.mspvl.response;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+
+import com.sipl.mspvl.dtos.TransactionForBarcodeScanPage;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+public class TransactionForBarcodeScanPageApiResponse {
+    private List<TransactionForBarcodeScanPage> transactionsForBarcodeScanPage;
+    private HttpStatus status;
+    private String message;
+    private boolean error;
+}
