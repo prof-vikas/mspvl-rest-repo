@@ -12,6 +12,7 @@ import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
 import com.sipl.mspvl.exception.SunSimualtorOfflineException;
 import com.sipl.mspvl.models.RfidModuleTransaction;
+import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 import com.sipl.mspvl.request.ModuleScanRequest;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
 
@@ -20,7 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component(value = "SolarRFIDValidator")
 public class SolarRFIDValidator implements IPreSunSimValidator {
-
 
 	@Autowired
 	private SunSimulatorRespository sunSimulatorRespository;
@@ -34,7 +34,7 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 	// To get Rfid details and check write status from third party table based on
 	// Barcode Id
 	@Override
-	public String validate(ModuleScanRequest moduleScanRequest) {
+	public String validate(ModuleScanRequest moduleScanRequest, String pMax) {
 		log.info("<<Start>> SolarRFIDValidator.validate : module serial number -> "
 				+ moduleScanRequest.getModuleSerialNumber());
 		StringBuilder rejectionRemark = new StringBuilder();
@@ -44,7 +44,7 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 				+ sunSimulatorsList);
 		final List<String> listOfOfflineSunSimulators = new ArrayList<>();
 		int count = 0;
-		int flag =0;
+		int flag = 0;
 		for (final SunSimulator sunSimulator : sunSimulatorsList) {
 			count = count + 1;
 			try {
@@ -52,30 +52,39 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 					log.info("Calling stored procedure with ModuleSerialNumber: "
 							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
 							+ sunSimulator.getServerName());
-					//add check
+					// add check
 					final RfidModuleTransaction rfidModuleTransaction = storedProcedureService
 							.getRfidModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
 									sunSimulator.getServerName());
 					if (rfidModuleTransaction == null) {
-						if (rejectionRemark.length()==0) {
+						if (rejectionRemark.length() == 0) {
 							rejectionRemark
 									.append("Rfid Module Transaction Not Found in " + sunSimulator.getServerName());
 						} else {
 							rejectionRemark.append(" & " + sunSimulator.getServerName());
 						}
-						log.info("rfidModuleTransaction == null for loop number : "+ count);
+						log.info("rfidModuleTransaction == null for loop number : " + count);
 					} else if (rfidModuleTransaction.getWriteStatus() == null
-							|| rfidModuleTransaction.getWriteStatus().equalsIgnoreCase(rfidStatus) ) {
-						log.info("Response from SP: " + rfidModuleTransaction.getPrimaryId() +"for count: "+count);
-						if (rejectionRemark.length()==0) {
+							|| rfidModuleTransaction.getWriteStatus().equalsIgnoreCase(rfidStatus)) {
+						log.info("Response from SP: " + rfidModuleTransaction.getPrimaryId() + "for count: " + count);
+						if (rejectionRemark.length() == 0) {
 							rejectionRemark.append(
 									" Rfid Tag Is Not Mapped With This Serial Number " + sunSimulator.getServerName());
 						} else {
-							rejectionRemark.append(" & "+sunSimulator.getServerName());
+							rejectionRemark.append(" & " + sunSimulator.getServerName());
 						}
-						} else if(rfidModuleTransaction.getWriteStatus() != null
-							&& rfidModuleTransaction.getWriteStatus().equalsIgnoreCase("yes")){
-						log.info("rfidModuleTransaction found for server : "+ sunSimulator.getServerName() +"count: "+count);
+					} else if (rfidModuleTransaction.getPMax() == null
+							|| !rfidModuleTransaction.getPMax().equals(pMax)) {
+						if (rejectionRemark.length() == 0) {
+							rejectionRemark.append("Invalid Pmax Value Coming from Sunsimulator " + pMax
+									+ "\n Invalid Pmax Value Coming from RFID " + rfidModuleTransaction.getPMax());
+						} else {
+							rejectionRemark.append(" & " + sunSimulator.getServerName());
+						}
+					} else if (rfidModuleTransaction.getWriteStatus() != null
+							&& rfidModuleTransaction.getWriteStatus().equalsIgnoreCase("yes")) {
+						log.info("rfidModuleTransaction found for server : " + sunSimulator.getServerName() + "count: "
+								+ count);
 						return null;
 					}
 				} else {
@@ -87,7 +96,7 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 				log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
 			}
 		}
-		log.info("<<end>> rejectionRemark -> " + rejectionRemark);					
+		log.info("<<end>> rejectionRemark -> " + rejectionRemark);
 		return rejectionRemark.toString();
 	}
 }

@@ -1,5 +1,7 @@
 package com.sipl.mspvl.facade.service;
 
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,7 +38,6 @@ import com.sipl.mspvl.dtos.TransactionForBarcodeScanPage;
 import com.sipl.mspvl.exception.SunSimualtorOfflineException;
 import com.sipl.mspvl.mappers.ModuleScanResponseMapper;
 import com.sipl.mspvl.mappers.TransactionMapper;
-import com.sipl.mspvl.models.RfidModuleTransaction;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 import com.sipl.mspvl.request.GradingSubmitRequest;
 import com.sipl.mspvl.request.ModuleScanRequest;
@@ -55,7 +56,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class GradingUiFacadeService {
-	// private static DecimalFormat df = new DecimalFormat("0.00");
+	private static DecimalFormat df = new DecimalFormat("0.00");
 
 	@Autowired
 	private RfidModuleStatusRepository rfidModuleStatusRepository;
@@ -191,7 +192,8 @@ public class GradingUiFacadeService {
 			log.info("<<start>>getLatestRejectedTransactions<<start>>");
 			log.debug("Barcode is " + barcode);
 			Transaction latestTransactionsFetchFromDb = null;
-			if (rfid_flag) {
+			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
+			if (rfidModuleStatus.getRfidStatus() == true) {
 				latestTransactionsFetchFromDb = transactionRespository.getRejectedTransactionWithRfidCheck(barcode);
 			} else {
 				latestTransactionsFetchFromDb = transactionRespository.getRejectedTransactionwithoutRfidCheck(barcode);
@@ -252,8 +254,13 @@ public class GradingUiFacadeService {
 		transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
 		transactionMappedFromSunSimTransaction.setIsReviewed(false);
 		transactionMappedFromSunSimTransaction.setIsApprovedByAdmin(false);
-		if (rfid_flag == true)
+		transactionMappedFromSunSimTransaction.setPMax(String.valueOf(latestSunSimulatorModuleTransaction.getPMax()));
+		RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
+		if (rfidModuleStatus.getRfidStatus() == true) {
 			transactionMappedFromSunSimTransaction.setIsRfidSet(true);
+		} else {
+			transactionMappedFromSunSimTransaction.setIsRfidSet(false);
+		}
 		updateTransactionWithValidationRemarks(transactionMappedFromSunSimTransaction);
 		transactionMappedFromSunSimTransaction
 				.setClassLabel(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
@@ -283,7 +290,7 @@ public class GradingUiFacadeService {
 			failedTransaction.setIsApprovedByAdmin(false);
 			failedTransaction.setRejectionRemark(rejectionRemark);
 			failedTransaction.setIsRejected(true);
-			failedTransaction.setIsRfidSet(false);
+			failedTransaction.setIsRfidSet(true);
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
 		} catch (final Exception e) {
@@ -325,95 +332,75 @@ public class GradingUiFacadeService {
 			log.debug("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
 			log.debug("getModuleSerialNumber" + moduleScanRequest.getModuleSerialNumber());
 			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
-			final List<String> listOfOfflineSunSimulators = new ArrayList<>();
-
-//Create query which will fetch value of status 
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
-			if (rfidModuleStatus.getRfidStatus() == true) {
-				String rejectionRemark = solarRFIDValidator.validate(moduleScanRequest);
-				if (rejectionRemark != null) {
-					saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
-					return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
-				}
-			}
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionforBarcode(
 					moduleScanRequest);
 			if (latestOptionalSunSimulatorModuleTransaction.isPresent()) {
-				final List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) sunSimulatorRespository
-						.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId());
-				ModuleScanApiResponse moduleScanApiResponse = null;
-				for (final SunSimulator sunSimulator : sunSimulatorsList) {
-					try {
-						if (sunSimulator.isSunSimulatorOnline()) {
-							latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
-							final RfidModuleTransaction rfidModuleTransaction = storedProcedureService
-									.getRfidModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
-											sunSimulator.getServerName());
-							log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
-							if (rfidModuleStatus.getRfidStatus() == true) {
-								log.debug("rfidModuleTransaction.getPMax()" + rfidModuleTransaction.getPMax());
-								log.debug("latestSunSimulatorModuleTransaction.getPMax()"
-										+ latestSunSimulatorModuleTransaction.getPMax());
-								if (rfidModuleTransaction.getPMax()
-										.equals(latestSunSimulatorModuleTransaction.getPMax())) {
-									moduleScanApiResponse = validateModuleTransaction(
-											latestSunSimulatorModuleTransaction, moduleScanRequest);
-								} else {
-									String rejectionRemark = "Invalid Pmax value Coming From Sunsimulator "
-											+ latestSunSimulatorModuleTransaction.getPMax();
-									saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
-									return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Invalid Pmax value",
-											true);
-								}
-							} else {
-								moduleScanApiResponse = validateModuleTransaction(latestSunSimulatorModuleTransaction,
-										moduleScanRequest);
-							}
-						} else {
-							listOfOfflineSunSimulators.add(sunSimulator.getServerName());
-							log.debug("Sun Simulator: " + sunSimulator.getServerName() + " is offline");
+				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
+				if (rfidModuleStatus.getRfidStatus() == true) {
+					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
+						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
+								latestSunSimulatorModuleTransaction.getPMax());
+						String rejectionRemark = solarRFIDValidator.validate(moduleScanRequest,
+								convertedPmaxUptoTwoDecimal);
+						if (rejectionRemark != null) {
+							saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
+							return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
 						}
-					} catch (final SunSimualtorOfflineException ssoe) {
-						listOfOfflineSunSimulators.add(sunSimulator.getServerName());
-						log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
+					} else {
+						String pmaxNotFound = "PMax value not Found in SunSimulator "
+								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
+						saveFailedRFIDTransaction(moduleScanRequest, pmaxNotFound);
+						return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, pmaxNotFound, true);
 					}
 				}
-				if (listOfOfflineSunSimulators.size() > 1)
-					throw new SunSimualtorOfflineException("Sun Simulators " + listOfOfflineSunSimulators.get(0)
-							+ " and " + listOfOfflineSunSimulators.get(1) + " are both offline");
-				return moduleScanApiResponse;
-
+				log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
+				final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
+						latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
+				if (null != moduleScanResponse) {
+					moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
+					final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
+							HttpStatus.OK, "Module transaction found", false);
+					log.debug("Sending response for module scan request: " + moduleScanApiResponse);
+					return moduleScanApiResponse;
+				}
+				// }
 			}
+			/*
+			 * else { saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark); return
+			 * new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
+			 * }
+			 */
 		} catch (final SunSimualtorOfflineException ssoe) {
 			log.error("SunSimualtorOfflineException in scanModuleSerialNumber: ", ssoe);
 			return new ModuleScanApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, ssoe.getMessage(), true);
 		} catch (final Exception e) {
 			log.error("Exception in scanModuleSerialNumber: ", e);
 		}
-		log.debug("Module transaction not found for request: " + moduleScanRequest);
+		log.debug("Module transaction not found for reuquest: " + moduleScanRequest);
 		return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Module transaction not found", true);
 	}
 
-	private ModuleScanApiResponse validateModuleTransaction(
-			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, ModuleScanRequest moduleScanRequest) {
-		final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
-				latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
-		if (null != moduleScanResponse) {
-			moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-			final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
-					HttpStatus.OK, "Module transaction found", false);
-			log.debug("Sending response for module scan request: " + moduleScanApiResponse);
-			return moduleScanApiResponse;
-		}
-		return null;
-	}
+//	private ModuleScanApiResponse validateModuleTransaction(
+//			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, ModuleScanRequest moduleScanRequest) {
+//		final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
+//				latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
+//		if (null != moduleScanResponse) {
+//			moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
+//			final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
+//					HttpStatus.OK, "Module transaction found", false);
+//			log.debug("Sending response for module scan request: " + moduleScanApiResponse);
+//			return moduleScanApiResponse;
+//		}
+//		return null;
+//	}
 
 	public GradingSubmitApiResponse submitGradingInput(GradingSubmitRequest gradingSubmitRequest) {
 		log.debug("Grading submit post request: " + gradingSubmitRequest);
 		log.info("<<start>>submitGradingInput<<start>>");
 		try {
 			final Optional<Transaction> optionalTransactionById = transactionRespository
-					.findById(gradingSubmitRequest.getTransactionId());
+					.findByTransactionId(gradingSubmitRequest.getTransactionId());
 			if (optionalTransactionById.isPresent()) {
 				final Transaction transactionById = optionalTransactionById.get();
 
@@ -475,7 +462,7 @@ public class GradingUiFacadeService {
 
 			return getGradeUpdateTransactionFetchFromDB;
 		} else {
-			log.info("No Grade Update Transaction Found for barcode "+moduleSerialNumber);
+			log.info("No Grade Update Transaction Found for barcode " + moduleSerialNumber);
 			return null;
 		}
 	}
@@ -874,4 +861,15 @@ public class GradingUiFacadeService {
 	 * transactionToBeValidated.setIsRejected(true); }
 	 * log.info("<<end>>validateTransactionBasedOnOldThresholdValues<<end>>"); }
 	 */
+
+	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
+		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
+		log.info("Value For Pmax From Sunsimulator is " + pMax);
+		Double d = Double.valueOf(pMax);
+		df.setRoundingMode(RoundingMode.DOWN);
+		String twoDecimalPoint = df.format(d);
+		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
+		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
+		return twoDecimalPoint;
+	}
 }
