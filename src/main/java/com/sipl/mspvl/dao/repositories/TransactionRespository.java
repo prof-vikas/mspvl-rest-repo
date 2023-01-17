@@ -33,10 +33,10 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
     @Query(nativeQuery = true, value ="SELECT Distinct (SELECT COUNT(*) FROM [transaction_table] WHERE is_completed=1 and cast(creation_time as date) between ?1 and ?2) as TotalCompleted,(SELECT COUNT(*) from [transaction_table] WHERE is_rejected=1 and cast(creation_time as date) between ?1 and ?2) as TotalRejected  FROM  [transaction_table] ")
     Tuple getTotalCompletedAndRejectedTransaction(Date startDate,Date endDate);
 
-	@Query(nativeQuery = true, value ="select top(1) *  FROM [MSELDB].[dbo].[transaction_table] t where t.[barcode_id]=?1 and t.[is_completed]=1 order by t.id desc")
+	@Query(nativeQuery = true, value ="select top(1) *  FROM [dbo].[transaction_table] t where t.[barcode_id]=?1 and t.[is_completed]=1 order by t.id desc")
     Optional<Transaction> findPreviousTransactionBasedOnInputField(String moduleSerialNumber);
 
-	@Query(nativeQuery = true, value ="select  *  FROM [MSELDB].[dbo].[transaction_table] t where t.[barcode_id]=?1 order by t.id desc")
+	@Query(nativeQuery = true, value ="select  *  FROM [dbo].[transaction_table] t where t.[barcode_id]=?1 order by t.id desc")
 	Page<Transaction> findAllPreviousTransactionBasedOnInputField(String barcode,Pageable page);
 
 	@Query("select  t  from Transaction t where t.barcode=?1 and t.isGradeUpdated=0")
@@ -44,6 +44,9 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 
 	@Query("select  t  from Transaction t where t.barcode=?1")
 	List<Transaction> findAllGradeUpdateTransactionBasedOnBarcodeNo(String moduleSerialNumber);
+
+	@Query("select  t  from Transaction t where t.id=?1")
+	Optional<Transaction> findByTransactionId(Integer transactionId);
     
 
 //	@Query("select ss from SunSimulator ss where ss.transaction.barcode=?1")
