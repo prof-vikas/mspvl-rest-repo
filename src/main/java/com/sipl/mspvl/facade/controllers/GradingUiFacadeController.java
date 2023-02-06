@@ -49,5 +49,5 @@ public interface GradingUiFacadeController {
 	
 	@GetMapping("/getAllTransactionRecords/{barcode}")
 	ResponseEntity<TransactionPageApiResponse> getAllPerviousTransactionBasedOnBarcodeNo(
-			@PathVariable String barcode,@RequestParam Optional<Integer> pageNum,@RequestParam Optional<Integer> pageSize);
+			@RequestParam String barcode,@RequestParam Optional<Integer> pageNum,@RequestParam Optional<Integer> pageSize);
 }

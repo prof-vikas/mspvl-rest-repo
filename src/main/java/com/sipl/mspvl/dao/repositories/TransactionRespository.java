@@ -37,8 +37,8 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
     Optional<Transaction> findPreviousTransactionBasedOnInputField(String moduleSerialNumber);
 
 	@Query(nativeQuery = true, value ="select  *  FROM [dbo].[transaction_table] t where t.[barcode_id]=?1 order by t.id desc")
-	Page<Transaction> findAllPreviousTransactionBasedOnInputField(String barcode,Pageable page);
-
+	List<Transaction> findAllPreviousTransactionBasedOnInputField(String barcode);
+	
 	@Query("select  t  from Transaction t where t.barcode=?1 and t.isGradeUpdated=0")
 	Optional<Transaction> findGradeUpdateTransactionBasedOnTransactionId(String moduleSerialNumber);
 
@@ -47,4 +47,7 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 
 	@Query("select  t  from Transaction t where t.id=?1 and t.isCompleted=0")
 	Optional<Transaction> findByTransactionId(Integer transactionId);
+	
+	@Query("select  t  from Transaction t where t.id=?1 and t.isRejected=true")
+	Optional<Transaction> findByRejectedTransactionId(Integer transactionId);
 }
