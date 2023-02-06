@@ -45,13 +45,6 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 	@Query("select  t  from Transaction t where t.barcode=?1")
 	List<Transaction> findAllGradeUpdateTransactionBasedOnBarcodeNo(String moduleSerialNumber);
 
-	@Query("select  t  from Transaction t where t.id=?1")
+	@Query("select  t  from Transaction t where t.id=?1 and t.isCompleted=0")
 	Optional<Transaction> findByTransactionId(Integer transactionId);
-    
-
-//	@Query("select ss from SunSimulator ss where ss.transaction.barcode=?1")
-//	Iterable<Transaction> getSunSimulatorsByBarcode(String ModuleSerialNumber);
-
-//	@Query(nativeQuery = true, value = "select top(1)* from transaction_table where is_reviewed = 0 And is_rejected= 1 order by id desc")
-//	Transaction RejectedTransaction(TransactionDto transactionDto);
 }

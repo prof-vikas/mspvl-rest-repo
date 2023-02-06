@@ -16,7 +16,6 @@ import com.sipl.mspvl.dao.service.sp.response.DashboardTransactionApiResponse;
 import com.sipl.mspvl.exception.SunSimualtorOfflineException;
 import com.sipl.mspvl.models.RfidModuleTransaction;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
-import com.sipl.mspvl.request.UpdateSunsimulatorProcessedFieldRequest;
 import com.sipl.mspvl.response.RfidModuleTransactionApiResponse;
 import com.sipl.mspvl.response.SunSimulatorModuleTransactionApiResponse;
 import com.sipl.mspvl.response.TransactionSummaryApiResponse;
@@ -87,17 +86,6 @@ public class StoredProcedureService {
 		return null;
 	}
 
-	public void updateSunSimProcessedFlag(
-			UpdateSunsimulatorProcessedFieldRequest updateSunsimulatorProcessedFieldRequest) {
-		try {
-			final String spRestUrl = aspvlStoredProcedureRestServiceUrl + "/update";
-			log.debug("Update Sunsimulator processed field url is " + spRestUrl);
-			restTemplate.put(spRestUrl, updateSunsimulatorProcessedFieldRequest);
-		} catch (Exception e) {
-			log.error("Exception in updateSunsimulatorProcessedFieldRequest: ", e);
-		}
-	}
-
 	public RfidModuleTransaction getRfidModuleTranscationForServer(String moduleSerialNumber,
 			String sunSimulatorServerName) throws SunSimualtorOfflineException {
 		final String spRestUrl = aspvlStoredProcedureRestServiceUrl + "getRfidModuleStatus/" + moduleSerialNumber + "/"
@@ -108,11 +96,9 @@ public class StoredProcedureService {
 		log.info("Response from stored procedure service: " + rfidModuleTransactionApiResponseFetchedBySp);
 
 		if (!rfidModuleTransactionApiResponseFetchedBySp.getError()
-				&& rfidModuleTransactionApiResponseFetchedBySp.getStatus() == HttpStatus.OK)
+				&& rfidModuleTransactionApiResponseFetchedBySp.getStatus() == HttpStatus.OK) {
 			return rfidModuleTransactionApiResponseFetchedBySp.getRfidModuleTransaction();
-//		else if (rfidModuleTransactionApiResponseFetchedBySp.getError()
-//				&& rfidModuleTransactionApiResponseFetchedBySp.getStatus() != HttpStatus.OK)
-//			throw  new SunSimualtorOfflineException("Sun Simulator offline: " + sunSimulatorServerName);
+		}
 		return null;
 	}
 }

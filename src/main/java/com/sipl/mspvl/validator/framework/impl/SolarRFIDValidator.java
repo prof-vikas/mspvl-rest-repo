@@ -12,7 +12,6 @@ import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
 import com.sipl.mspvl.exception.SunSimualtorOfflineException;
 import com.sipl.mspvl.models.RfidModuleTransaction;
-import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 import com.sipl.mspvl.request.ModuleScanRequest;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
 
@@ -44,7 +43,6 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 				+ sunSimulatorsList);
 		final List<String> listOfOfflineSunSimulators = new ArrayList<>();
 		int count = 0;
-		int flag = 0;
 		for (final SunSimulator sunSimulator : sunSimulatorsList) {
 			count = count + 1;
 			try {
