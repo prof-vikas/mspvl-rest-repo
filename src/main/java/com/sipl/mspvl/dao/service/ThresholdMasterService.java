@@ -18,6 +18,7 @@ import com.sipl.mspvl.dtos.ThresholdMasterDto;
 import com.sipl.mspvl.mappers.ThresholdMasterMapper;
 import com.sipl.mspvl.response.ThresholdMasterApiResponse;
 
+import lombok.Synchronized;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -57,6 +58,7 @@ public class ThresholdMasterService {
 	}
 
 	@Transactional
+	@Synchronized
 	public ThresholdMasterApiResponse updateThresholdParametersValueBasedOnTechnology(
 			List<ThresholdMasterDto> thresholdMasterDto) {
 		log.info("<<start>>updateThresholdParametersValueBasedOnTechnology<<start>>");
@@ -81,7 +83,6 @@ public class ThresholdMasterService {
 			for (ThresholdMasterDto thresholdParameterMasters : thresholdMasterDto) {
 				ThresholdMasterDto threholdSavedTodb = new ThresholdMasterDto();
 				threholdSavedTodb.setIsDeleted(false);
-				// threholdSavedTodb.setIsLessThanThreshold(thresholdParameterMasters.getIsEnabled());
 				threholdSavedTodb.setKeyElement(thresholdParameterMasters.getKeyElement());
 				threholdSavedTodb.setTechnology(thresholdParameterMasters.getTechnology());
 				threholdSavedTodb.setWattageId(thresholdParameterMasters.getWattageId());

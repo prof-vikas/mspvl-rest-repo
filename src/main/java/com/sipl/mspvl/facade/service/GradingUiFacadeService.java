@@ -31,7 +31,6 @@ import com.sipl.mspvl.dao.repositories.GradeRespository;
 import com.sipl.mspvl.dao.repositories.RfidModuleStatusRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
-import com.sipl.mspvl.dao.repositories.WriterRecordRfidRepository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
 import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.dtos.TransactionForBarcodeScanPage;
@@ -41,7 +40,6 @@ import com.sipl.mspvl.mappers.TransactionMapper;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 import com.sipl.mspvl.request.GradingSubmitRequest;
 import com.sipl.mspvl.request.ModuleScanRequest;
-import com.sipl.mspvl.request.UpdateSunsimulatorProcessedFieldRequest;
 import com.sipl.mspvl.response.GradingSubmitApiResponse;
 import com.sipl.mspvl.response.ModuleScanApiResponse;
 import com.sipl.mspvl.response.ModuleScanResponse;
@@ -79,23 +77,8 @@ public class GradingUiFacadeService {
 	@Autowired
 	private StoredProcedureService storedProcedureService;
 
-//	@Autowired
-//	private TransactionForBarcodeScanPageMapper transactionForBarcodeScanPageMapper;
-
 	@Autowired
 	private ThresholdParamtersConfig thresholdParamtersConfig;
-
-	@Autowired
-	private TransactionEmailService transactionEmailService;
-
-//	@Autowired
-//	private ThresholdParameterMasterRepository thresholdParameterMasterRepository;
-
-//	@Autowired
-//	private ToleranceRepository toleranceRepository;
-
-	@Autowired
-	private WriterRecordRfidRepository writerRecordRfidRepository;
 
 	@Value("${aspvl.threshold.VMPP}")
 	private String vmp;
@@ -111,9 +94,6 @@ public class GradingUiFacadeService {
 
 	@Value("${aspvl.threshold.MODULEFF}")
 	private String moduleEff;
-
-//    @Value("${aspvl.rfid.transaction}")
-//    private String rejectionRemark;
 
 	@Value("${rfid.flag}")
 	private boolean rfid_flag;
@@ -213,19 +193,7 @@ public class GradingUiFacadeService {
 	}
 
 	public TransactionForBarcodeScanPageApiResponse getLatestTransactionsForBarcodeScanPage(int count, int lineId) {
-
 		log.info("<<start>>In method getLatestTransactionsForBarcodeScanPage<<start>>");
-		/*
-		 * final List<Transaction> latestTransactionsFilteredByLineId =
-		 * transactionRespository .getTopTransactionsFiltereByLineId(count, lineId);
-		 * log.debug("Transactions fetched from DB: " +
-		 * latestTransactionsFilteredByLineId); final
-		 * List<TransactionForBarcodeScanPage> transactionForBarcodeScanPages =
-		 * transactionForBarcodeScanPageMapper
-		 * .mapTransactionsToTransactionForBarcodeScanPages(
-		 * latestTransactionsFilteredByLineId); log.debug("Transactions mapped: " +
-		 * transactionForBarcodeScanPages);
-		 */
 		final List<TransactionForBarcodeScanPage> transactionForBarcodeScanPages = new ArrayList<TransactionForBarcodeScanPage>();
 		TransactionForBarcodeScanPage transaction = new TransactionForBarcodeScanPage();
 		transaction.setModuleSerialNumber("AS2102081CTEST");
@@ -299,38 +267,14 @@ public class GradingUiFacadeService {
 		log.info("<<end>>saveFailedRFIDTransaction<<end>>");
 	}
 
-	/*
-	 * private boolean isThresholdParameterValid(float parameterThreshold, boolean
-	 * shouldParamterBeLessThanThreshold, String parameterStringFromTransaction) {
-	 * log.info("<<start>>In method isThresholdParameterValid<<start>>"); try { if
-	 * (parameterStringFromTransaction != null &&
-	 * !parameterStringFromTransaction.isEmpty()) { final float
-	 * transactionParmaeterCastedToFloat =
-	 * Float.valueOf(parameterStringFromTransaction); return
-	 * shouldParamterBeLessThanThreshold ? transactionParmaeterCastedToFloat <
-	 * parameterThreshold : transactionParmaeterCastedToFloat >= parameterThreshold;
-	 * } } catch (final Exception e) {
-	 * log.error("Exception in isThresholdParameterValid: ", e); } return false; }
-	 */
-
-	private String[] getSunSimulatorServerAndDbName(String sunsimulatorservername) {
-		try {
-			return sunsimulatorservername.split("\\.");
-
-		} catch (Exception e) {
-			log.error(" sunsimulatorservername " + sunsimulatorservername);
-			log.error(" Exception In getServername ", e);
-		}
-		log.info("<<end>>getServername<<end>>");
-		return null;
-	}
-
 	@Transactional
 	public ModuleScanApiResponse scanModuleSerialNumber(ModuleScanRequest moduleScanRequest) {
 		log.info("In method scanModuleSerialNumber");
 		try {
 			log.debug("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
-			log.debug("getModuleSerialNumber" + moduleScanRequest.getModuleSerialNumber());
+			log.info("scanModuleSerialNumber" + moduleScanRequest.getModuleSerialNumber());
+			LocalDateTime startTime = LocalDateTime.now();
+			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionforBarcode(
@@ -361,16 +305,13 @@ public class GradingUiFacadeService {
 					moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
 					final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
 							HttpStatus.OK, "Module transaction found", false);
+					LocalDateTime endTime = LocalDateTime.now();
+					long diff = ChronoUnit.MILLIS.between(startTime, endTime);
+					log.info(diff + " s :<<end>>scanModuleSerialNumber<<end>>");
 					log.debug("Sending response for module scan request: " + moduleScanApiResponse);
 					return moduleScanApiResponse;
 				}
-				// }
 			}
-			/*
-			 * else { saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark); return
-			 * new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
-			 * }
-			 */
 		} catch (final SunSimualtorOfflineException ssoe) {
 			log.error("SunSimualtorOfflineException in scanModuleSerialNumber: ", ssoe);
 			return new ModuleScanApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, ssoe.getMessage(), true);
@@ -381,38 +322,18 @@ public class GradingUiFacadeService {
 		return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Module transaction not found", true);
 	}
 
-//	private ModuleScanApiResponse validateModuleTransaction(
-//			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, ModuleScanRequest moduleScanRequest) {
-//		final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
-//				latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
-//		if (null != moduleScanResponse) {
-//			moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-//			final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
-//					HttpStatus.OK, "Module transaction found", false);
-//			log.debug("Sending response for module scan request: " + moduleScanApiResponse);
-//			return moduleScanApiResponse;
-//		}
-//		return null;
-//	}
-
+	@Transactional
 	public GradingSubmitApiResponse submitGradingInput(GradingSubmitRequest gradingSubmitRequest) {
-		log.debug("Grading submit post request: " + gradingSubmitRequest);
 		log.info("<<start>>submitGradingInput<<start>>");
 		try {
+			log.debug("Grading submit post request: " + gradingSubmitRequest);
+			log.debug("getModuleSerialNumber" + gradingSubmitRequest.getModuleSerialNumber());
+			LocalDateTime startTime = LocalDateTime.now();
+			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			final Optional<Transaction> optionalTransactionById = transactionRespository
 					.findByTransactionId(gradingSubmitRequest.getTransactionId());
 			if (optionalTransactionById.isPresent()) {
 				final Transaction transactionById = optionalTransactionById.get();
-
-				Transaction gradeUpdatedTransactionFetchedFromDB = fetchLastGradeUpdatedTransactionBasedOnBarcode(
-						gradingSubmitRequest.getModuleSerialNumber());
-
-				if (gradeUpdatedTransactionFetchedFromDB != null) {
-					log.info("Inside Grade Update clause");
-					transactionById.setIsGradeUpdated(true);
-				} else {
-					transactionById.setIsGradeUpdated(false);
-				}
 				log.debug("Transaction found: " + transactionById);
 				transactionById.setGrade(new Grade(gradingSubmitRequest.getGradeId()));
 				transactionById.setElectricalDefectCode(
@@ -426,23 +347,19 @@ public class GradingUiFacadeService {
 				transactionById.setIsCompleted(true);
 				transactionById.setIsReviewed(false);
 				transactionRespository.save(transactionById);
-				String[] serverDBNames = getSunSimulatorServerAndDbName(
-						transactionById.getSunSimulator().getServerName());
-				log.debug("Sunsimulator Server name and Sunsimulator db name is" + serverDBNames[0].trim() + " "
-						+ serverDBNames[1].trim() + " PK " + transactionById.getSunSimPk());
-				UpdateSunsimulatorProcessedFieldRequest updateSunsimulatorProcessedFieldRequest = new UpdateSunsimulatorProcessedFieldRequest(
-						transactionById.getSunSimPk(), 1, serverDBNames[0].trim(), serverDBNames[1].trim());
-				storedProcedureService.updateSunSimProcessedFlag(updateSunsimulatorProcessedFieldRequest);
 				final GradingSubmitApiResponse gradingSubmitApiResponse = new GradingSubmitApiResponse(
 						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK, "Transaction submitted", false);
-				if (gradeUpdatedTransactionFetchedFromDB != null) {
-					transactionEmailService.sendUpdatedGradeTransactionOnEmailInCSVformat(
-							gradingSubmitRequest.getModuleSerialNumber());
-				}
 				log.debug("Transaction updated, sending response: " + gradingSubmitApiResponse);
+				LocalDateTime endTime = LocalDateTime.now();
+				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
+				log.info(diff + " s :<<end>>scanModuleSerialNumber<<end>>");
 				log.info("<<end>>submitGradingInput<<end>>");
 				return gradingSubmitApiResponse;
-				// Update Sun Sim Processed flag
+			} else {
+				final GradingSubmitApiResponse gradingSubmitApiResponse = new GradingSubmitApiResponse(
+						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.NOT_MODIFIED,
+						"Transaction Not Updated", true);
+				return gradingSubmitApiResponse;
 			}
 		} catch (final Exception e) {
 			log.error("Exception in submitGradingInput: ", e);
@@ -452,25 +369,14 @@ public class GradingUiFacadeService {
 				"Transaction not found", true);
 	}
 
-	private Transaction fetchLastGradeUpdatedTransactionBasedOnBarcode(String moduleSerialNumber) {
-		// TODO Auto-generated method stub
-		Optional<Transaction> getGradeUpdateTransaction = transactionRespository
-				.findGradeUpdateTransactionBasedOnTransactionId(moduleSerialNumber);
-		if (getGradeUpdateTransaction.isPresent()) {
-			log.info("Inside Grade Update clause");
-			final Transaction getGradeUpdateTransactionFetchFromDB = getGradeUpdateTransaction.get();
-
-			return getGradeUpdateTransactionFetchFromDB;
-		} else {
-			log.info("No Grade Update Transaction Found for barcode " + moduleSerialNumber);
-			return null;
-		}
-	}
-
 	@Transactional
 	public GradingSubmitApiResponse updateRejectedTransaction(GradingSubmitRequest gradingSubmitRequest) {
 		log.info("<<start>>In method updateRejectedTransaction<<start>>");
 		try {
+			log.debug("updateRejectedTransaction: " + gradingSubmitRequest);
+			log.debug("updateRejectedTransaction" + gradingSubmitRequest.getModuleSerialNumber());
+			LocalDateTime startTime = LocalDateTime.now();
+			log.info("updateRejectedTransaction Endpoint Started at " + startTime);
 			final Optional<Transaction> rejectedTransactionsFetchFromDb = transactionRespository
 					.findById(gradingSubmitRequest.getTransactionId());
 			if (rejectedTransactionsFetchFromDb.isPresent()) {
@@ -492,22 +398,16 @@ public class GradingUiFacadeService {
 					rejectedTransactionFetchedFromDb
 							.setVisualDefectLocation(gradingSubmitRequest.getVisualDefectLocation());
 					rejectedTransactionFetchedFromDb.setRemark1(gradingSubmitRequest.getRemark2());
-				} else
+				} else {
 					rejectedTransactionFetchedFromDb.setGrade(gradeRespository.getFailedGradeName());
+				}
 
 				final Transaction transactionSaveTodb = transactionRespository.save(rejectedTransactionFetchedFromDb);
-
-				if (rejectedTransactionFetchedFromDb.getIsApprovedByAdmin()) {
-					String[] serverDBNames = getSunSimulatorServerAndDbName(
-							rejectedTransactionFetchedFromDb.getSunSimulator().getServerName());
-					log.debug("Sunsimulator Server name and Sunsimulator db name is" + serverDBNames[0].trim() + " "
-							+ serverDBNames[1].trim() + " PK " + rejectedTransactionFetchedFromDb.getSunSimPk());
-					UpdateSunsimulatorProcessedFieldRequest updateSunsimulatorProcessedFieldRequest = new UpdateSunsimulatorProcessedFieldRequest(
-							rejectedTransactionFetchedFromDb.getSunSimPk(), 1, serverDBNames[0].trim(),
-							serverDBNames[1].trim());
-					storedProcedureService.updateSunSimProcessedFlag(updateSunsimulatorProcessedFieldRequest);
-				}
 				log.debug("Rejected Transaction updated to Db" + transactionSaveTodb);
+				LocalDateTime endTime = LocalDateTime.now();
+				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
+				log.info(diff + " s :<<end>>updateRejectedTransaction<<end>>");
+				log.info("<<end>>updateRejectedTransaction<<end>>");
 				return new GradingSubmitApiResponse(null, HttpStatus.OK, "Rejected Transaction updated", false);
 			}
 		} catch (final Exception e) {
@@ -516,16 +416,13 @@ public class GradingUiFacadeService {
 
 		log.debug("Rejected transaction not found for request: " + gradingSubmitRequest);
 		return new GradingSubmitApiResponse(null, HttpStatus.NOT_FOUND, "Rejected Transaction Not updated successfully",
-				false);
+				true);
 	}
 
 	private void updateTransactionWithValidationRemarks(Transaction transactionToBeValidated) {
 		log.info("<<START>>updateTransactionWithValidationRemarks<<START>>");
 		transactionToBeValidated.setIsRejected(false);
 		final StringBuilder rejectionRemark = new StringBuilder();
-
-		// validateTransactionBasedOnOldThresholdValues(transactionToBeValidated,
-		// rejectionRemark);
 		rejectionRemark.append(thresholdLegacyValidator.validate(transactionToBeValidated));
 
 		transactionToBeValidated.setGlobalThresholdParameterMaster(
@@ -537,8 +434,6 @@ public class GradingUiFacadeService {
 		transactionToBeValidated.setThresholdParameter(thresholdParameter);
 
 		if (isTechnologyWattageThresholdFlag == true) {
-			// validateTransactionBasedOnNewThresholdValuesAndTolerance(transactionToBeValidated,
-			// rejectionRemark);
 			rejectionRemark.append(moduleSpecificValidator.validate(transactionToBeValidated));
 		}
 
@@ -548,69 +443,6 @@ public class GradingUiFacadeService {
 		transactionToBeValidated.setRejectionRemark(rejectionRemark.toString());
 		log.info("<<END>>updateTransactionWithValidationRemarks<<END>>");
 	}
-
-	/*
-	 * private HashMap<String, Float> calculateLCLandUCLValue(float tolerance,
-	 * ThresholdParameterMasters thresholdParameterMasters) {
-	 * 
-	 * float valueToCalculate = thresholdParameterMasters.getValue();
-	 * 
-	 * // if (thresholdParameterMasters.getKeyElement().equals(moduleEff)) { //
-	 * valueToCalculate = thresholdParameterMasters.getValue() / 100;// // }
-	 * 
-	 * log.debug("Threshold value " + valueToCalculate); HashMap<String, Float>
-	 * thresholdvalues = new HashMap<String, Float>(); Float
-	 * lclValueBasedOnMeanValue = null; if
-	 * (!thresholdParameterMasters.getKeyElement().equals(moduleEff)) {
-	 * lclValueBasedOnMeanValue = valueToCalculate - ((tolerance / 100) *
-	 * valueToCalculate); } else { lclValueBasedOnMeanValue =
-	 * valueToCalculate;//0.2084 } // lclValueBasedOnMeanValue = //
-	 * Float.parseFloat(df.format(lclValueBasedOnMeanValue));
-	 * 
-	 * Float uclValueBasedOnMeanValue = valueToCalculate + ((tolerance / 100) *
-	 * valueToCalculate); // uclValueBasedOnMeanValue = //
-	 * Float.parseFloat(df.format(uclValueBasedOnMeanValue));
-	 * thresholdvalues.put("lclValueBasedOnMeanValue", lclValueBasedOnMeanValue);
-	 * thresholdvalues.put("uclValueBasedOnMeanValue", uclValueBasedOnMeanValue);
-	 * return thresholdvalues; }
-	 * 
-	 * private boolean isRejected(String thresholdElement, float tolerance,
-	 * ThresholdParameterMasters thresholdParameterMasters) {
-	 * log.info("<<start>>isRejected<<start>>"); boolean result = false;
-	 * HashMap<String, Float> getThresholdvalues =
-	 * calculateLCLandUCLValue(tolerance, thresholdParameterMasters); float
-	 * lclValueBasedOnMeanValue =
-	 * getThresholdvalues.get("lclValueBasedOnMeanValue");
-	 * log.debug("LCL value  is " + lclValueBasedOnMeanValue); float
-	 * uclValueBasedOnMeanValue =
-	 * getThresholdvalues.get("uclValueBasedOnMeanValue");
-	 * log.debug("UCL value  is " + uclValueBasedOnMeanValue); Float
-	 * valueFromSunsimulator = Float.parseFloat(thresholdElement); if
-	 * (valueFromSunsimulator < lclValueBasedOnMeanValue || valueFromSunsimulator >
-	 * uclValueBasedOnMeanValue) result = true; log.debug("isRejected--> " +
-	 * result); log.info("<<end>>isRejected<<end>>"); return result; }
-	 * 
-	 * private Integer getWattageFromClassLabel(String classLabel) {
-	 * log.info("<<start>>getWattageFromClassLabel<<start>>");
-	 * log.info(" Class Label is " + classLabel);
-	 * 
-	 * try { classLabel = classLabel.trim(); if (classLabel.contains("W") &&
-	 * Character.isDigit(classLabel.charAt(0))) { int poistionOfW =
-	 * classLabel.indexOf("W"); classLabel = classLabel.substring(0, poistionOfW);
-	 * return Integer.parseInt(classLabel); } } catch (Exception e) {
-	 * log.error(" Exception In getWattageFromClassLabel ", e); }
-	 * log.info("<<end>>getWattageFromClassLabel<<end>>"); return null; }
-	 * 
-	 * private String getTechnologyFromClassLabel(String classLabel) {
-	 * log.info("<<start>>getTechnologyFromClassLabel<<start>>");
-	 * log.info(" ClassLabel is " + classLabel); try { classLabel =
-	 * classLabel.trim(); if (classLabel != null && !classLabel.isEmpty() &&
-	 * classLabel.contains(" ")) { classLabel = classLabel.trim(); String[]
-	 * splitData = classLabel.split(" ", 2); String technology = splitData[1];
-	 * return technology; } } catch (Exception e) {
-	 * log.error(" Exception In getTechnologyFromClassLabel ", e); }
-	 * log.info("<<end>>getTechnologyFromClassLabel<<end>>"); return null; }
-	 */
 
 	private String addingSpaceInClassLabel(String classLabel) {
 		log.info("<<start>>addingSpaceInClassLabel<<start>>");
@@ -657,7 +489,7 @@ public class GradingUiFacadeService {
 			log.error(" Exception In getLatestTransactionBasedOnBarcodeNo ", e);
 		}
 		LocalDateTime endTime = LocalDateTime.now();
-		long diff = ChronoUnit.SECONDS.between(startTime, endTime);
+		long diff = ChronoUnit.MILLIS.between(startTime, endTime);
 		log.info(diff + " s :<<end>>getLatestTransactionBasedOnBarcodeNo<<end>>");
 		return new TransactionApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", true);
 	}
@@ -676,7 +508,7 @@ public class GradingUiFacadeService {
 				Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
 						.mapTransactionToTransactionDto(transactionFetchedFromDb);
 				LocalDateTime endTime = LocalDateTime.now();
-				long diff = ChronoUnit.SECONDS.between(startTime, endTime);
+				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
 				log.info(diff + " s :<<end>>getAllPerviousTransactionBasedOnBarcodeNo<<end>>");
 				return new TransactionPageApiResponse(transactionsToBeSendToUI, HttpStatus.FOUND,
 						"Previous Transactions Found For this Module", false);
@@ -689,178 +521,6 @@ public class GradingUiFacadeService {
 		}
 		return new TransactionPageApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", true);
 	}
-
-	/*
-	 * public String getBinFromclassLabel(String classLabel) {
-	 * log.info("<<start>>getBinFromclassLabel<<start>>");
-	 * log.info(" ClassLabel is " + classLabel); try { classLabel =
-	 * classLabel.trim(); if (classLabel != null && !classLabel.isEmpty() &&
-	 * classLabel.contains("W")) { classLabel = classLabel.trim(); int poistionOfW =
-	 * classLabel.indexOf("W"); int poistionOfSpace = classLabel.indexOf(" ");
-	 * String bin = classLabel.substring(poistionOfW + 1, poistionOfSpace); return
-	 * bin; } } catch (Exception e) {
-	 * log.error(" Exception In getBinFromclassLabel ", e); }
-	 * log.info("<<end>>getBinFromclassLabel<<end>>"); return null; }
-	 * 
-	 * private void validateTransactionBasedOnToleranceAndMeanValue(
-	 * List<ThresholdParameterMasters>
-	 * thresholdValueFetchedBasedOnWattageAndTechnology, Transaction
-	 * transactionToBeValidated, float tolerance, StringBuilder rejectionRemark) {
-	 * log.info("<<start>>validateTransactionBasedOnToleranceAndMeanValue<<start>>")
-	 * ; for (ThresholdParameterMasters thresholdParameterMasters :
-	 * thresholdValueFetchedBasedOnWattageAndTechnology) { if
-	 * (thresholdParameterMasters.getKeyElement().equalsIgnoreCase(vmp) &&
-	 * thresholdParameterMasters.getIsEnabled() &&
-	 * isRejected((transactionToBeValidated.getVoltPMax()), tolerance,
-	 * thresholdParameterMasters)) { rejectionRemark.append(", Invalid VMP: " +
-	 * transactionToBeValidated.getVoltPMax());
-	 * transactionToBeValidated.setIsRejected(true); } else if
-	 * (thresholdParameterMasters.getKeyElement().equalsIgnoreCase(imp) &&
-	 * thresholdParameterMasters.getIsEnabled() &&
-	 * isRejected((transactionToBeValidated.getCurrentPMax()), tolerance,
-	 * thresholdParameterMasters)) { rejectionRemark.append(", Invalid IMP: " +
-	 * transactionToBeValidated.getCurrentPMax());
-	 * transactionToBeValidated.setIsRejected(true); } else if
-	 * (thresholdParameterMasters.getKeyElement().equalsIgnoreCase(voc) &&
-	 * thresholdParameterMasters.getIsEnabled() &&
-	 * isRejected(transactionToBeValidated.getVoc(), tolerance,
-	 * thresholdParameterMasters)) { rejectionRemark.append(", Invalid VOC: " +
-	 * transactionToBeValidated.getVoc());
-	 * transactionToBeValidated.setIsRejected(true); } else if
-	 * (thresholdParameterMasters.getKeyElement().equalsIgnoreCase(isc) &&
-	 * thresholdParameterMasters.getIsEnabled() &&
-	 * isRejected(transactionToBeValidated.getIsc(), tolerance,
-	 * thresholdParameterMasters)) { rejectionRemark.append(", Invalid Isc: " +
-	 * transactionToBeValidated.getIsc());
-	 * transactionToBeValidated.setIsRejected(true); } else if
-	 * (thresholdParameterMasters.getKeyElement().equalsIgnoreCase(moduleEff) &&
-	 * thresholdParameterMasters.getIsEnabled() && isRejected(
-	 * transactionToBeValidated.getModuleEfficiency(), tolerance,
-	 * thresholdParameterMasters)) {
-	 * rejectionRemark.append(", Invalid ModuleEfficiency: " +
-	 * transactionToBeValidated.getModuleEfficiency());
-	 * transactionToBeValidated.setIsRejected(true);
-	 * log.info("<<end>>validateTransactionBasedOnOldThresholdValues<<end>>"); } } }
-	 * 
-	 * private void
-	 * validateTransactionBasedOnNewThresholdValuesAndTolerance(Transaction
-	 * transactionToBeValidated, StringBuilder rejectionRemark) { log.info(
-	 * "<<start>>validateTransactionBasedOnNewThresholdValuesAndTolerance<<start>>")
-	 * ; // log.info("Class Description is " + //
-	 * transactionToBeValidated.getClassDescription()); log.info("Class label is " +
-	 * transactionToBeValidated.getClassLabel()); Integer wattage =
-	 * getWattageFromClassLabel(transactionToBeValidated.getClassLabel());
-	 * log.debug("Wattage fetched from Sunsimulator is: " + wattage); String
-	 * technology =
-	 * getTechnologyFromClassLabel(transactionToBeValidated.getClassLabel());
-	 * log.debug("technology fetched from Sunsimulator is: " + technology); String
-	 * bin = getBinFromclassLabel(transactionToBeValidated.getClassLabel());
-	 * log.debug("bin fetched from ClassLabel is: " + bin);
-	 * transactionToBeValidated.setBin(bin); if (wattage == null) {
-	 * rejectionRemark.append( "Invalid Class(wattage) fetched from sunsimulator: "
-	 * + transactionToBeValidated.getClassLabel());
-	 * transactionToBeValidated.setIsRejected(true); } else if (technology == null
-	 * || technology.isEmpty()) { rejectionRemark
-	 * .append("Invalid Class(technology) fetched from sunsimulator: " +
-	 * transactionToBeValidated.getClassLabel());
-	 * transactionToBeValidated.setIsRejected(true); } else if (bin == null ||
-	 * bin.isEmpty()) { rejectionRemark
-	 * .append("Invalid Class(bin) fetched from sunsimulator: " +
-	 * transactionToBeValidated.getClassLabel());
-	 * transactionToBeValidated.setIsRejected(true); } else {
-	 * List<ThresholdParameterMasters>
-	 * thresholdValueFetchedBasedOnWattageAndTechnology =
-	 * thresholdParameterMasterRepository .getActiveThresholdParameterValue(wattage,
-	 * technology); if (thresholdValueFetchedBasedOnWattageAndTechnology != null &&
-	 * thresholdValueFetchedBasedOnWattageAndTechnology.size() > 0) {
-	 * transactionToBeValidated.setThresholdParameterMasters(
-	 * thresholdValueFetchedBasedOnWattageAndTechnology); Tolerance
-	 * getActiveToleranceFromDb = toleranceRepository.findActiveTolerance();
-	 * transactionToBeValidated.setTolerance(getActiveToleranceFromDb);
-	 * validateTransactionBasedOnToleranceAndMeanValue(
-	 * thresholdValueFetchedBasedOnWattageAndTechnology, transactionToBeValidated,
-	 * getActiveToleranceFromDb.getTolerance(), rejectionRemark); } else {
-	 * rejectionRemark.append("Technology " + technology + " and wattage " + wattage
-	 * + " Not found in WattageAndTechnologyMaster");
-	 * transactionToBeValidated.setIsRejected(true); } log.info(
-	 * "<<end>>validateTransactionBasedOnNewThresholdValuesAndTolerance<<end>>"); }
-	 * }
-	 * 
-	 * private void validateTransactionBasedOnOldThresholdValues(Transaction
-	 * transactionToBeValidated, StringBuilder rejectionRemark) {
-	 * log.info("<<start>>validateTransactionBasedOnOldThresholdValues<<start>>");
-	 * 
-	 * log.debug("thresholdParamtersConfig.getFf() " +
-	 * thresholdParamtersConfig.getFf());
-	 * log.debug("transactionToBeValidated.getFf() " +
-	 * transactionToBeValidated.getFf());
-	 * log.debug("thresholdParamtersConfig.getFfLessThanThreshold() " +
-	 * thresholdParamtersConfig.getFfLessThanThreshold());
-	 * 
-	 * log.debug("thresholdParamtersConfig.getRshunt() " +
-	 * thresholdParamtersConfig.getRshunt());
-	 * log.debug("transactionToBeValidated.getRshunt() " +
-	 * transactionToBeValidated.getRshunt());
-	 * log.debug("thresholdParamtersConfig.getRshuntLessThanThreshold() " +
-	 * thresholdParamtersConfig.getRshuntLessThanThreshold());
-	 * 
-	 * log.debug("thresholdParamtersConfig.getRserie() " +
-	 * thresholdParamtersConfig.getRseries());
-	 * log.debug("transactionToBeValidated.getRserie() " +
-	 * transactionToBeValidated.getRserie());
-	 * log.debug("thresholdParamtersConfig.getRseriesLessThanThreshold() " +
-	 * thresholdParamtersConfig.getRseriesLessThanThreshold());
-	 * 
-	 * log.debug("thresholdParamtersConfig.getModTemp() " +
-	 * thresholdParamtersConfig.getModTemp());
-	 * log.debug("transactionToBeValidated.getModTemp() " +
-	 * transactionToBeValidated.getModTemp());
-	 * log.debug("thresholdParamtersConfig.getModTempLessThanThreshold() " +
-	 * thresholdParamtersConfig.getModTempLessThanThreshold());
-	 * 
-	 * log.debug("thresholdParamtersConfig.getAmbientTemp() " +
-	 * thresholdParamtersConfig.getAmbientTemp());
-	 * log.debug("transactionToBeValidated.getAmbientTemp() " +
-	 * transactionToBeValidated.getAmbientTemp());
-	 * log.debug("thresholdParamtersConfig.getAmbientTempLessThanThreshold() " +
-	 * thresholdParamtersConfig.getAmbientTempLessThanThreshold());
-	 * 
-	 * if (!isThresholdParameterValid(thresholdParamtersConfig.getFf(),
-	 * thresholdParamtersConfig.getFfLessThanThreshold(),
-	 * transactionToBeValidated.getFf())) { log.debug("In method getFf");
-	 * rejectionRemark.append(", Invalid FF: " + transactionToBeValidated.getFf());
-	 * transactionToBeValidated.setIsRejected(true); }
-	 * 
-	 * if (!isThresholdParameterValid(thresholdParamtersConfig.getRshunt(),
-	 * thresholdParamtersConfig.getRshuntLessThanThreshold(),
-	 * transactionToBeValidated.getRshunt())) { log.debug("In method getRshunt");
-	 * rejectionRemark.append(", Invalid Rshunt: " +
-	 * transactionToBeValidated.getRshunt());
-	 * transactionToBeValidated.setIsRejected(true); }
-	 * 
-	 * if (!isThresholdParameterValid(thresholdParamtersConfig.getRseries(),
-	 * thresholdParamtersConfig.getRseriesLessThanThreshold(),
-	 * transactionToBeValidated.getRserie())) { log.debug("In method getRseries");
-	 * rejectionRemark.append(", Invalid Rseries: " +
-	 * transactionToBeValidated.getRserie());
-	 * transactionToBeValidated.setIsRejected(true); }
-	 * 
-	 * if (!isThresholdParameterValid(thresholdParamtersConfig.getModTemp(),
-	 * thresholdParamtersConfig.getModTempLessThanThreshold(),
-	 * transactionToBeValidated.getModTemp())) { log.debug("In method getModTemp");
-	 * rejectionRemark.append(", Invalid ModTemp: " +
-	 * transactionToBeValidated.getModTemp());
-	 * transactionToBeValidated.setIsRejected(true); }
-	 * 
-	 * if (!isThresholdParameterValid(thresholdParamtersConfig.getAmbientTemp(),
-	 * thresholdParamtersConfig.getAmbientTempLessThanThreshold(),
-	 * transactionToBeValidated.getAmbientTemp())) {
-	 * log.debug("In method getAmbientTemp");
-	 * rejectionRemark.append(", Invalid AmbientTemp: " +
-	 * transactionToBeValidated.getAmbientTemp());
-	 * transactionToBeValidated.setIsRejected(true); }
-	 * log.info("<<end>>validateTransactionBasedOnOldThresholdValues<<end>>"); }
-	 */
 
 	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
 		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
