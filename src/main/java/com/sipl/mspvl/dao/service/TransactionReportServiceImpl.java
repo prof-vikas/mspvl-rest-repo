@@ -153,7 +153,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		TransactionReportMetadata transactionReportMetadata = new TransactionReportMetadata();
 		transactionReportMetadata.setCreatedTime(LocalDateTime.now());
 		transactionReportMetadata.setFilePath(fullyQualifiedFilePath.concat(".zip"));
-		
+		transactionReportMetadata.setBarcode(barcode);
 		transactionReportMetadata.setUserId(user.getUserId());
 		transactionReportMetadata = transactionReportMetadataRepository.save(transactionReportMetadata);
 		return transactionReportMetadata;
