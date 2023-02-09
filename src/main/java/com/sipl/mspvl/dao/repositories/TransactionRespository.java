@@ -1,5 +1,6 @@
 package com.sipl.mspvl.dao.repositories;
 
+import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -37,7 +38,7 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
     Optional<Transaction> findPreviousTransactionBasedOnInputField(String moduleSerialNumber);
 
 	@Query(nativeQuery = true, value ="select  *  FROM [dbo].[transaction_table] t where t.[barcode_id]=?1 order by t.id desc")
-	List<Transaction> findAllPreviousTransactionBasedOnInputField(String barcode);
+	List<Transaction> findAllPreviousTransactionBasedOnInputField(String barcodes);
 	
 	@Query("select  t  from Transaction t where t.barcode=?1 and t.isGradeUpdated=0")
 	Optional<Transaction> findGradeUpdateTransactionBasedOnTransactionId(String moduleSerialNumber);
@@ -50,4 +51,11 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 	
 	@Query("select  t  from Transaction t where t.id=?1 and t.isRejected=true")
 	Optional<Transaction> findByRejectedTransactionId(Integer transactionId);
+	
+	/*
+	 * @Query("SELECT p from PreELModuleTransaction p where p.transactionDate between ?1 and ?2 and p.moduleLineMaster.id in (?3) and p.sideMaster.id in(?4) and p.shiftMaster.id in (?5) order by id DESC "
+	 * ) List<Transaction> retrievePreElTransactionsBasedOnInputFields(LocalDate
+	 * startDate, LocalDate endDate, List<Integer> lineId, List<Integer> lineSideId,
+	 * List<Integer> shiftIds);
+	 */
 }

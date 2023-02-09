@@ -306,11 +306,11 @@ public class GradingUiFacadeService {
 				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
 				// call third party api
 				// create private method input will be barcode num
-				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
-						latestSunSimulatorModuleTransaction.getBarcode());
-				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null) {
-					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
-				}
+//				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
+//						latestSunSimulatorModuleTransaction.getBarcode());
+//				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null) {
+//					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+//				}
 //				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
