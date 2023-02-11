@@ -1,7 +1,5 @@
 package com.sipl.mspvl.dao.controllers.impl;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +10,6 @@ import org.springframework.stereotype.Component;
 
 import com.sipl.mspvl.dao.controllers.TransactionReportController;
 import com.sipl.mspvl.dao.service.TransactionReportService;
-import com.sipl.mspvl.response.TransactionReportApiResponse;
 import com.sipl.mspvl.response.TransactionsApiResponse;
 
 import lombok.extern.slf4j.Slf4j;

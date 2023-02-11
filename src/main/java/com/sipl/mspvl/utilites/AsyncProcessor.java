@@ -32,7 +32,7 @@ import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.TransactionReportMetadataRepository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dtos.TransactionReportDto;
-import com.sipl.mspvl.enu.ReportStatusEnum;
+
 import com.sipl.mspvl.mappers.ModuleTransactionReportMapper;
 import com.sipl.mspvl.mappers.TransactionMapper;
 
@@ -215,14 +215,16 @@ public class AsyncProcessor {
 
 	}
 
-	private void updateTransactionReportMetadataStatus(Integer primaryKeyReportMetadata,
-			ReportStatusEnum reportStatusEnum, User user) {
-		TransactionReportMetadata transactionReportMetadata = transactionReportMetadataRepository
-				.findById(primaryKeyReportMetadata).get();
-		transactionReportMetadata.setStatus(reportStatusEnum.reportStatusEnumDatatype());
-		transactionReportMetadata.setModifiedBy(user.getName());
-		transactionReportMetadata.setModifiedTime(LocalDateTime.now());
-		transactionReportMetadataRepository.save(transactionReportMetadata);
-	}
+	/*
+	 * private void updateTransactionReportMetadataStatus(Integer
+	 * primaryKeyReportMetadata, ReportStatusEnum reportStatusEnum, User user) {
+	 * TransactionReportMetadata transactionReportMetadata =
+	 * transactionReportMetadataRepository
+	 * .findById(primaryKeyReportMetadata).get();
+	 * transactionReportMetadata.setStatus(reportStatusEnum.reportStatusEnumDatatype
+	 * ()); transactionReportMetadata.setModifiedBy(user.getName());
+	 * transactionReportMetadata.setModifiedTime(LocalDateTime.now());
+	 * transactionReportMetadataRepository.save(transactionReportMetadata); }
+	 */
 
 }

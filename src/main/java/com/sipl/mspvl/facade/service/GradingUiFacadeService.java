@@ -543,9 +543,11 @@ public class GradingUiFacadeService {
 			for (String barcode : barcodeToFetch) {
 				List<Transaction> transactionFetchedFromDb = transactionRespository
 						.findAllPreviousTransactionBasedOnInputField(barcode);
+				
 				if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
 					transactionToBeMapped.addAll(transactionFetchedFromDb);
 				}
+				
 			}
 			//TODO
 			// step 1:-Create a folder structure_based on path of folder structure should be lik
@@ -555,10 +557,14 @@ public class GradingUiFacadeService {
 			//Step:4 Once CSV File created zip that csv file and delete the excel file
 			
 			String fullyQualifiedFilePath = createFolderFileStructureForCsv();
+			
+			TransactionDto dto=new TransactionDto();
+			dto.setFilepath(fullyQualifiedFilePath);
 			asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(
 					transactionToBeMapped, fullyQualifiedFilePath);
 			
 			Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, page, size);
+			
 			Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
 					.mapTransactionToTransactionDto(transactionToMap);
 			LocalDateTime endTime = LocalDateTime.now();

@@ -29,12 +29,9 @@ import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.TransactionReportMetadataRepository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
-import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.dtos.TransactionReportMetadataDto;
-import com.sipl.mspvl.enu.ReportStatusEnum;
 import com.sipl.mspvl.mappers.TransactionMapper;
 import com.sipl.mspvl.mappers.TransactionReportMetadataMapper;
-import com.sipl.mspvl.response.TransactionReportApiResponse;
 import com.sipl.mspvl.response.TransactionsApiResponse;
 import com.sipl.mspvl.utilites.AsyncProcessor;
 
@@ -59,8 +56,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 	@Autowired
 	private TransactionMapper transactionMapper;
 
-	@Autowired
-	private TransactionReportMetadataMapper transactionReportMetadataMapper;
+	
 
 	@Value("${transaction.report.csv.zip.path}")
 	private String baseFolder;
@@ -70,15 +66,15 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		log.info("<<start>> In retrieveTransactionsInFile method <<start>>");
 		InputStreamResource resource = null;
 		HttpHeaders headers = new HttpHeaders();
-		String fullFilePath = baseFolder.concat(filePath);
-		File fileToDownload = new File(fullFilePath);
+//		String fullFilePath = baseFolder.concat(filePath);
+		File fileToDownload = new File(filePath);
 		try {
-			log.debug("File Name Is " + fullFilePath);
-
+			log.debug("File Name Is " + filePath);
+			log.debug("Folder Name Is " + fileToDownload.getAbsolutePath());
 			resource = new InputStreamResource(new FileInputStream(fileToDownload));
-
 			headers.add("Content-Disposition", "attachment; filename=" + fileToDownload.getName());
 			headers.add("Content-Type", "application/zip");
+			
 
 			log.info("<<end>> retrieveTransactionsInFile <<end>>");
 			return ResponseEntity.ok().headers(headers).contentLength(fileToDownload.length())
@@ -133,7 +129,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss");
 		LocalDateTime now = LocalDateTime.now();
 
-		String folderName = baseFolder.concat(userId + "/");
+		String folderName = baseFolder.concat(userId + "\\");
 
 		boolean isExist = new File(folderName).exists();
 		if (!isExist) {
@@ -181,16 +177,18 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		// Write the record in transaction_report_metadata table with status InProgress
 		TransactionReportMetadata transactionReportMetadata = createAndSaveReportMetadata(user, barcode,
 				fullyQualifiedFilePath);
-		TransactionReportMetadataDto dto = transactionReportMetadataMapper
-				.mapTransactionReportMetadataToTransactionReportMetadataDto(transactionReportMetadata);
+//		TransactionReportMetadataDto dto = transactionReportMetadataMapper
+//				.mapTransactionReportMetadataToTransactionReportMetadataDto(transactionReportMetadata);
 		fullyQualifiedFilePath = baseFolder.concat(fullyQualifiedFilePath);
+		String zipFolderPath=fullyQualifiedFilePath+".zip";
 		log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
 		asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
 				fullyQualifiedFilePath);
 		Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
-		Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
-				.mapTransactionToTransactionDto(transactionToMap);
-		return new TransactionsApiResponse(transactionsToBeSendToUI, null, HttpStatus.OK, "Request received", false);
+		Page<TransactionReportMetadataDto> transactionsToBeSendToUI = transactionMapper
+				.mapTransactionToTransactionReportMetaDataDtos(transactionToMap);
+		return new TransactionsApiResponse(transactionsToBeSendToUI, null, zipFolderPath, HttpStatus.FOUND,
+				"Module Transaction Details Found", false);
 	}
 
 	private Page<Transaction> convertListToPage(List<Transaction> transactionToBeMapped, Optional<Integer> page,

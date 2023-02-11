@@ -48,4 +48,5 @@ public class TransactionDto {
     private String irrTarget;
     private String tTarget;
     private String lineName;
+    private String filepath;
 }
