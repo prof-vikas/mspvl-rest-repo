@@ -62,7 +62,7 @@ public class DashboardService {
 					.getLatestTransactionFromDbAsPerCount(count);
 
 			if (latestTransactionFromDbAsPerCount != null) {
-				final List<TransactionDto> latestTransactionDtos = latestTransactionFromDbAsPerCount.stream()
+				final List<TransactionDto> latestTransactionDtos = latestTransactionFromDbAsPerCount.stream().distinct()
 						.map(dashboardTransaction -> updateTransaction(dashboardTransaction))
 						.collect(Collectors.toList());
 				return new ResponseEntity<>(new TransactionApiResponse(null, latestTransactionDtos, HttpStatus.OK,

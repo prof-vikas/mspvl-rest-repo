@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2023-02-09T15:34:47+0530",
+    date = "2023-02-13T18:41:27+0530",
     comments = "version: 1.3.0.Beta2, compiler: javac, environment: Java 11.0.14 (Oracle Corporation)"
 )
 @Component
@@ -23,8 +23,6 @@ public class TransactionReportMetadataMapperImpl implements TransactionReportMet
 
         transactionReportMetadataDto.setId( ransactionReportMetadata.getId() );
         transactionReportMetadataDto.setUserId( ransactionReportMetadata.getUserId() );
-        transactionReportMetadataDto.setFilePath( ransactionReportMetadata.getFilePath() );
-        transactionReportMetadataDto.setCreatedTime( ransactionReportMetadata.getCreatedTime() );
 
         return transactionReportMetadataDto;
     }
@@ -39,8 +37,6 @@ public class TransactionReportMetadataMapperImpl implements TransactionReportMet
 
         transactionReportMetadata.setId( transactionReportMetadataDto.getId() );
         transactionReportMetadata.setUserId( transactionReportMetadataDto.getUserId() );
-        transactionReportMetadata.setFilePath( transactionReportMetadataDto.getFilePath() );
-        transactionReportMetadata.setCreatedTime( transactionReportMetadataDto.getCreatedTime() );
 
         return transactionReportMetadata;
     }

@@ -10,6 +10,7 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.service.sp.model.DashboardTransaction;
 import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.dtos.TransactionReportDto;
+import com.sipl.mspvl.dtos.TransactionReportMetadataDto;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2023-02-09T15:34:46+0530",
+    date = "2023-02-13T18:41:28+0530",
     comments = "version: 1.3.0.Beta2, compiler: javac, environment: Java 11.0.14 (Oracle Corporation)"
 )
 @Component
@@ -297,6 +298,67 @@ public class TransactionMapperImpl implements TransactionMapper {
         transactionReportDto.setTTarget( TransactionMapper.getEmptyStringIfNull( transaction.getTTarget() ) );
 
         return transactionReportDto;
+    }
+
+    @Override
+    public TransactionReportMetadataDto mapTransactionToTransactionReportMetaDataDto(Transaction transaction) {
+        if ( transaction == null ) {
+            return null;
+        }
+
+        TransactionReportMetadataDto transactionReportMetadataDto = new TransactionReportMetadataDto();
+
+        transactionReportMetadataDto.setElDefectLocation( TransactionMapper.getEmptyStringIfNull( transaction.getElDefectLocation() ) );
+        transactionReportMetadataDto.setRserie( TransactionMapper.getEmptyStringIfNull( transaction.getRserie() ) );
+        transactionReportMetadataDto.setElectricalDefect( TransactionMapper.getElectricalDefectCode( transaction.getElectricalDefectCode() ) );
+        String name = transactionSunSimulatorModuleLineName( transaction );
+        if ( name != null ) {
+            transactionReportMetadataDto.setLineName( TransactionMapper.getEmptyStringIfNull( name ) );
+        }
+        transactionReportMetadataDto.setRemark( TransactionMapper.getEmptyStringIfNull( transaction.getRemark1() ) );
+        transactionReportMetadataDto.setVisualDefectLocation( TransactionMapper.getEmptyStringIfNull( transaction.getVisualDefectLocation() ) );
+        transactionReportMetadataDto.setTransactionTime( TransactionMapper.getTransactionTimeInRequiredFormat( transaction.getCreationTime() ) );
+        transactionReportMetadataDto.setGrade( TransactionMapper.getGrade( transaction.getGrade() ) );
+        transactionReportMetadataDto.setModuleSerialNumber( TransactionMapper.getEmptyStringIfNull( transaction.getBarcode() ) );
+        transactionReportMetadataDto.setRshunt( TransactionMapper.getEmptyStringIfNull( transaction.getRshunt() ) );
+        String userId = transactionUserUserId( transaction );
+        if ( userId != null ) {
+            transactionReportMetadataDto.setUser( TransactionMapper.getEmptyStringIfNull( userId ) );
+        }
+        transactionReportMetadataDto.setVisualDefect( TransactionMapper.getVisualDefectCode( transaction.getVisualDefectCode() ) );
+        String name1 = transactionSunSimulatorName( transaction );
+        if ( name1 != null ) {
+            transactionReportMetadataDto.setSunSimulatorName( TransactionMapper.getEmptyStringIfNull( name1 ) );
+        }
+        transactionReportMetadataDto.setId( transaction.getId() );
+        transactionReportMetadataDto.setRemark2( TransactionMapper.getEmptyStringIfNull( transaction.getRemark2() ) );
+        transactionReportMetadataDto.setIrradiance( TransactionMapper.getEmptyStringIfNull( transaction.getIrradiance() ) );
+        transactionReportMetadataDto.setModTemp( TransactionMapper.getEmptyStringIfNull( transaction.getModTemp() ) );
+        transactionReportMetadataDto.setAmbientTemp( TransactionMapper.getEmptyStringIfNull( transaction.getAmbientTemp() ) );
+        transactionReportMetadataDto.setVoltPMax( TransactionMapper.getEmptyStringIfNull( transaction.getVoltPMax() ) );
+        transactionReportMetadataDto.setCurrentPMax( TransactionMapper.getEmptyStringIfNull( transaction.getCurrentPMax() ) );
+        transactionReportMetadataDto.setCellArea( TransactionMapper.getEmptyStringIfNull( transaction.getCellArea() ) );
+        transactionReportMetadataDto.setCellEfficiency( TransactionMapper.getEmptyStringIfNull( transaction.getCellEfficiency() ) );
+        transactionReportMetadataDto.setPMax( TransactionMapper.getEmptyStringIfNull( transaction.getPMax() ) );
+        transactionReportMetadataDto.setIsc( TransactionMapper.getEmptyStringIfNull( transaction.getIsc() ) );
+        transactionReportMetadataDto.setVoc( TransactionMapper.getEmptyStringIfNull( transaction.getVoc() ) );
+        transactionReportMetadataDto.setClassDescription( TransactionMapper.getEmptyStringIfNull( transaction.getClassDescription() ) );
+        transactionReportMetadataDto.setFf( TransactionMapper.getEmptyStringIfNull( transaction.getFf() ) );
+        transactionReportMetadataDto.setModuleEfficiency( TransactionMapper.getEmptyStringIfNull( transaction.getModuleEfficiency() ) );
+        transactionReportMetadataDto.setClassLabel( TransactionMapper.getEmptyStringIfNull( transaction.getClassLabel() ) );
+        transactionReportMetadataDto.setIsApprovedByAdmin( transaction.getIsApprovedByAdmin() );
+        transactionReportMetadataDto.setIsReviewed( transaction.getIsReviewed() );
+        transactionReportMetadataDto.setReviewRemark( TransactionMapper.getEmptyStringIfNull( transaction.getReviewRemark() ) );
+        transactionReportMetadataDto.setIsRejected( transaction.getIsRejected() );
+        transactionReportMetadataDto.setRejectionRemark( TransactionMapper.getEmptyStringIfNull( transaction.getRejectionRemark() ) );
+        transactionReportMetadataDto.setTMod1( TransactionMapper.getEmptyStringIfNull( transaction.getTMod1() ) );
+        transactionReportMetadataDto.setTMod2( TransactionMapper.getEmptyStringIfNull( transaction.getTMod2() ) );
+        transactionReportMetadataDto.setTObject( TransactionMapper.getEmptyStringIfNull( transaction.getTObject() ) );
+        transactionReportMetadataDto.setTMonCell( TransactionMapper.getEmptyStringIfNull( transaction.getTMonCell() ) );
+        transactionReportMetadataDto.setIrrTarget( TransactionMapper.getEmptyStringIfNull( transaction.getIrrTarget() ) );
+        transactionReportMetadataDto.setTTarget( TransactionMapper.getEmptyStringIfNull( transaction.getTTarget() ) );
+
+        return transactionReportMetadataDto;
     }
 
     @Override

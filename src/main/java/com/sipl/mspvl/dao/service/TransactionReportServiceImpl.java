@@ -56,8 +56,6 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 	@Autowired
 	private TransactionMapper transactionMapper;
 
-	
-
 	@Value("${transaction.report.csv.zip.path}")
 	private String baseFolder;
 
@@ -67,6 +65,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		InputStreamResource resource = null;
 		HttpHeaders headers = new HttpHeaders();
 //		String fullFilePath = baseFolder.concat(filePath);
+		
 		File fileToDownload = new File(filePath);
 		try {
 			log.debug("File Name Is " + filePath);
@@ -74,11 +73,11 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 			resource = new InputStreamResource(new FileInputStream(fileToDownload));
 			headers.add("Content-Disposition", "attachment; filename=" + fileToDownload.getName());
 			headers.add("Content-Type", "application/zip");
-			
 
 			log.info("<<end>> retrieveTransactionsInFile <<end>>");
 			return ResponseEntity.ok().headers(headers).contentLength(fileToDownload.length())
 					.contentType(MediaType.APPLICATION_OCTET_STREAM).body(resource);
+		
 		} catch (FileNotFoundException e) {
 			log.error("Error occured", e);
 		}
@@ -180,15 +179,20 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 //		TransactionReportMetadataDto dto = transactionReportMetadataMapper
 //				.mapTransactionReportMetadataToTransactionReportMetadataDto(transactionReportMetadata);
 		fullyQualifiedFilePath = baseFolder.concat(fullyQualifiedFilePath);
-		String zipFolderPath=fullyQualifiedFilePath+".zip";
+		String zipFolderPath = fullyQualifiedFilePath + ".zip";
 		log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
 		asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
 				fullyQualifiedFilePath);
-		Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
+		if (!transactionToBeMapped.isEmpty()) {
+			Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
+		
 		Page<TransactionReportMetadataDto> transactionsToBeSendToUI = transactionMapper
 				.mapTransactionToTransactionReportMetaDataDtos(transactionToMap);
 		return new TransactionsApiResponse(transactionsToBeSendToUI, null, zipFolderPath, HttpStatus.FOUND,
 				"Module Transaction Details Found", false);
+		}
+		return new TransactionsApiResponse(null, null, zipFolderPath, HttpStatus.NOT_FOUND,
+				"Module Transaction Details Not Found", true);
 	}
 
 	private Page<Transaction> convertListToPage(List<Transaction> transactionToBeMapped, Optional<Integer> page,
