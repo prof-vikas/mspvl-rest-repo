@@ -20,7 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.support.BasicAuthorizationInterceptor;
+import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -138,6 +138,12 @@ public class GradingUiFacadeService {
 	
 	@Value("${folder.path}")
 	private String baseFolder;
+
+	@Value("${SAPUsername}")
+	private String SAPUsername;
+
+	@Value("${SAPPassword}")
+	private String SAPPassword;
 
 	@Autowired
 	AsyncProcessor asyncProcessor;
@@ -306,11 +312,11 @@ public class GradingUiFacadeService {
 				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
 				// call third party api
 				// create private method input will be barcode num
-//				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
-//						latestSunSimulatorModuleTransaction.getBarcode());
-//				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null) {
-//					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
-//				}
+				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
+						latestSunSimulatorModuleTransaction.getBarcode());
+				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null) {
+					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+				}
 //				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
@@ -355,9 +361,11 @@ public class GradingUiFacadeService {
 
 //	Start method
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
-		restTemplate.getInterceptors().add(new BasicAuthorizationInterceptor("14710", "Oct@2022"));
-		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(SAPUrl + "(" + barcode + ")", HttpMethod.GET,
-				null, SAPApiResponse.class);
+		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
+		SAPUrl.concat("('" + barcode + "')");
+		log.info(SAPUrl);
+		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(SAPUrl, HttpMethod.GET, null,
+				SAPApiResponse.class);
 		if (apiResponse != null) {
 			return apiResponse.getBody();
 		}
@@ -549,13 +557,6 @@ public class GradingUiFacadeService {
 				}
 				
 			}
-			//TODO
-			// step 1:-Create a folder structure_based on path of folder structure should be lik
-			//EX:-C:/Module_Transaction_Report/current_date/csv file path
-			//Step-:2 Send List<Transaction> to csv file asynchronously at this line
-			//Step:-3 create a zip file and save it in the above directory
-			//Step:4 Once CSV File created zip that csv file and delete the excel file
-			
 			String fullyQualifiedFilePath = createFolderFileStructureForCsv();
 			
 			TransactionDto dto=new TransactionDto();

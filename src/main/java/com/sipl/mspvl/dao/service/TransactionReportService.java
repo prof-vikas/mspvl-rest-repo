@@ -10,13 +10,8 @@ import com.sipl.mspvl.response.TransactionsApiResponse;
 
 @Service
 public interface TransactionReportService  {
-	
-	
-	/* TransactionReportApiResponse retrieveReportTransactions(Integer userId); */
-	
 	ResponseEntity<Resource> retrieveTransactionsInFile(String filePath);
 
 	TransactionsApiResponse receiveRequestToRetrievePreElTransactions(String userId, String barcode, Optional<Integer> pageNum,
 			Optional<Integer> pageSize);
-
 }

@@ -31,7 +31,6 @@ import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.TransactionReportMetadataDto;
 import com.sipl.mspvl.mappers.TransactionMapper;
-import com.sipl.mspvl.mappers.TransactionReportMetadataMapper;
 import com.sipl.mspvl.response.TransactionsApiResponse;
 import com.sipl.mspvl.utilites.AsyncProcessor;
 
@@ -65,7 +64,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		InputStreamResource resource = null;
 		HttpHeaders headers = new HttpHeaders();
 //		String fullFilePath = baseFolder.concat(filePath);
-		
+
 		File fileToDownload = new File(filePath);
 		try {
 			log.debug("File Name Is " + filePath);
@@ -77,53 +76,13 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 			log.info("<<end>> retrieveTransactionsInFile <<end>>");
 			return ResponseEntity.ok().headers(headers).contentLength(fileToDownload.length())
 					.contentType(MediaType.APPLICATION_OCTET_STREAM).body(resource);
-		
+
 		} catch (FileNotFoundException e) {
 			log.error("Error occured", e);
 		}
 		return ResponseEntity.noContent().build();
 	}
 
-	/*
-	 * @Override public TransactionReportApiResponse
-	 * retrieveReportTransactions(String userId) {
-	 * log.info("<<start>> In retrievePreElTransactions method <<start>>");
-	 * List<Integer> filterStatus = new ArrayList<Integer>();
-	 * filterStatus.add(ReportStatusEnum.ARCHIVE.reportStatusEnumDatatype()); //
-	 * filterStatus.add(ReportStatusEnum.NO_DATA_FOUND.reportStatusEnumDatatype());
-	 * return new TransactionReportApiResponse( transactionReportMetadataMapper.
-	 * preTransactionReportMetadataListToTransactionReportMetadataDtoList(
-	 * transactionReportMetadataRepository.findByUserId(userId, filterStatus,
-	 * PageRequest.of(0, 10))), null, HttpStatus.OK, "Request Processed", false); }
-	 */
-
-	/*
-	 * @Override public TransactionReportApiResponse
-	 * receiveRequestToRetrievePreElTransactions(Integer userId, LocalDate
-	 * startDate, LocalDate endDate, List<Integer> lineId, List<Integer> lineSideId,
-	 * List<Integer> shiftIds) {
-	 * log.info("<<start>> In retrievePreElTransactions method <<start>>");
-	 * log.debug("Current Thread Name " + Thread.currentThread().getName());
-	 * 
-	 * String fullyQualifiedFilePath = createFolderFileStructureForCsv(userId);
-	 * 
-	 * User user = userRepository.findByUserId(userId);
-	 * 
-	 * // Write the record in transaction_report_metadata table with status
-	 * InProgress TransactionReportMetadata transactionReportMetadata =
-	 * createAndSaveReportMetadata(user, startDate, endDate, lineId, lineSideId,
-	 * shiftIds, fullyQualifiedFilePath); TransactionReportMetadataDto dto =
-	 * transactionReportMetadataMapper
-	 * .mapTransactionReportMetadataToTransactionReportMetadataDto(
-	 * transactionReportMetadata); fullyQualifiedFilePath =
-	 * baseFolder.concat(fullyQualifiedFilePath);
-	 * log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
-	 * asyncProcessor.retrieveTransactionsAndCreateCSVForPreElTransactions(user,
-	 * startDate, endDate, lineId, lineSideId, shiftIds, fullyQualifiedFilePath,
-	 * transactionReportMetadata.getId()); return new
-	 * TransactionReportApiResponse(null, dto, HttpStatus.OK, "Request received",
-	 * false); }
-	 */
 	private String createFolderFileStructureForCsv(String userId) {
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss");
 		LocalDateTime now = LocalDateTime.now();
@@ -159,40 +118,53 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 			Optional<Integer> pageNum, Optional<Integer> pageSize) {
 		log.info("<<start>> In retrievePreElTransactions method <<start>>");
 		log.debug("Current Thread Name " + Thread.currentThread().getName());
-		String[] barcodeToFetch = barcode.split(",");
-		log.info("barcodeToFetch " + barcodeToFetch[1]);
-		List<Transaction> transactionToBeMapped = new ArrayList<Transaction>();
-		for (String barcodes : barcodeToFetch) {
-			List<Transaction> transactionFetchedFromDb = transactionRespository
-					.findAllPreviousTransactionBasedOnInputField(barcodes);
-			if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
-				transactionToBeMapped.addAll(transactionFetchedFromDb);
+		try {
+			String[] barcodeToFetch = barcode.split(",");
+			List<Transaction> transactionFetchedFromDb = null;
+			List<Transaction> transactionToBeMapped = new ArrayList<Transaction>();
+			if (barcode.contains(",")) {
+				for (String barcodes : barcodeToFetch) {
+					transactionFetchedFromDb = transactionRespository
+							.findAllPreviousTransactionBasedOnInputField(barcodes);
+					if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
+						transactionToBeMapped.addAll(transactionFetchedFromDb);
+					}
+				}
+			} else {
+				transactionFetchedFromDb = transactionRespository.findAllPreviousTransactionBasedOnInputField(barcode);
+				if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
+					transactionToBeMapped.addAll(transactionFetchedFromDb);
+				} else {
+					return new TransactionsApiResponse(null, null, null, HttpStatus.NOT_FOUND,
+							"Module Transaction Details Not Found", true);
+				}
 			}
+			String fullyQualifiedFilePath = createFolderFileStructureForCsv(userId);
+			User user = userRepository.findByUserId(userId);
+			// Write the record in transaction_report_metadata table with status InProgress
+			TransactionReportMetadata transactionReportMetadata = createAndSaveReportMetadata(user, barcode,
+					fullyQualifiedFilePath);
+			fullyQualifiedFilePath = baseFolder.concat(fullyQualifiedFilePath);
+			String zipFolderPath = fullyQualifiedFilePath + ".zip";
+			log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
+			if (!transactionToBeMapped.isEmpty() && transactionToBeMapped != null) {
+				asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
+						fullyQualifiedFilePath);
+			}
+			if (!transactionToBeMapped.isEmpty() && transactionToBeMapped != null) {
+				Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
+				Page<TransactionReportMetadataDto> transactionsToBeSendToUI = transactionMapper
+						.mapTransactionToTransactionReportMetaDataDtos(transactionToMap);
+				return new TransactionsApiResponse(transactionsToBeSendToUI, null, zipFolderPath, HttpStatus.FOUND,
+						"Module Transaction Details Found", false);
+			}
+			return new TransactionsApiResponse(null, null, zipFolderPath, HttpStatus.NOT_FOUND,
+					"Module Transaction Details Not Found", true);
+		} catch (Exception e) {
+			log.error(" Exception In getAllPerviousTransactionBasedOnBarcodeNo ", e);
 		}
-		String fullyQualifiedFilePath = createFolderFileStructureForCsv(userId);
-
-		User user = userRepository.findByUserId(userId);
-
-		// Write the record in transaction_report_metadata table with status InProgress
-		TransactionReportMetadata transactionReportMetadata = createAndSaveReportMetadata(user, barcode,
-				fullyQualifiedFilePath);
-//		TransactionReportMetadataDto dto = transactionReportMetadataMapper
-//				.mapTransactionReportMetadataToTransactionReportMetadataDto(transactionReportMetadata);
-		fullyQualifiedFilePath = baseFolder.concat(fullyQualifiedFilePath);
-		String zipFolderPath = fullyQualifiedFilePath + ".zip";
-		log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
-		asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
-				fullyQualifiedFilePath);
-		if (!transactionToBeMapped.isEmpty()) {
-			Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
-		
-		Page<TransactionReportMetadataDto> transactionsToBeSendToUI = transactionMapper
-				.mapTransactionToTransactionReportMetaDataDtos(transactionToMap);
-		return new TransactionsApiResponse(transactionsToBeSendToUI, null, zipFolderPath, HttpStatus.FOUND,
-				"Module Transaction Details Found", false);
-		}
-		return new TransactionsApiResponse(null, null, zipFolderPath, HttpStatus.NOT_FOUND,
-				"Module Transaction Details Not Found", true);
+		return new TransactionsApiResponse(null, null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+				true);
 	}
 
 	private Page<Transaction> convertListToPage(List<Transaction> transactionToBeMapped, Optional<Integer> page,
