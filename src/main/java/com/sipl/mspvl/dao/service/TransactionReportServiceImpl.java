@@ -55,7 +55,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 	@Autowired
 	private TransactionMapper transactionMapper;
 
-	@Value("${transaction.report.csv.zip.path}")
+	@Value("${folder.path}")
 	private String baseFolder;
 
 	@Override

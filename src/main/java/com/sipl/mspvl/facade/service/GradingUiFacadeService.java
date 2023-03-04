@@ -560,7 +560,7 @@ public class GradingUiFacadeService {
 			String fullyQualifiedFilePath = createFolderFileStructureForCsv();
 			
 			TransactionDto dto=new TransactionDto();
-			dto.setFilepath(fullyQualifiedFilePath);
+		//	dto.setFilepath(fullyQualifiedFilePath);
 			asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(
 					transactionToBeMapped, fullyQualifiedFilePath);
 			
