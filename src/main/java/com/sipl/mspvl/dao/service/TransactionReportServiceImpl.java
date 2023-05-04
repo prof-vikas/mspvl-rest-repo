@@ -58,7 +58,6 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 	@Value("${folder.path}")
 	private String baseFolder;
 
-	@Override
 	public ResponseEntity<Resource> retrieveTransactionsInFile(String filePath) {
 		log.info("<<start>> In retrieveTransactionsInFile method <<start>>");
 		InputStreamResource resource = null;
@@ -84,36 +83,40 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 	}
 
 	private String createFolderFileStructureForCsv(String userId) {
+		log.info("<<start>> In createFolderFileStructureForCsv method <<start>>");
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss");
 		LocalDateTime now = LocalDateTime.now();
 
 		String folderName = baseFolder.concat(userId + "\\");
-
+		log.info("folderName-----> " + folderName);
 		boolean isExist = new File(folderName).exists();
 		if (!isExist) {
-			new File(folderName).mkdir();
+			log.info("Path to create Folder For First Time " + folderName);
+			File file = new File(folderName);
+			file.mkdirs();
 		}
 		String fullyQualifiedFilePath = folderName.concat(dtf.format(now));
-		fullyQualifiedFilePath = fullyQualifiedFilePath.replaceAll(" ", "_").replaceAll("-", "_");
-		log.info("File Path  " + fullyQualifiedFilePath);
-		fullyQualifiedFilePath = fullyQualifiedFilePath.substring(baseFolder.length());
-		log.info("File Path  " + fullyQualifiedFilePath);
-
-		return fullyQualifiedFilePath;
+		String updatedFilePath = fullyQualifiedFilePath.replaceAll(" ", "_").replaceAll("-", "_");
+		log.info("File Path  " + updatedFilePath);
+		String pathToSaveCSVFile = updatedFilePath.substring(baseFolder.length());
+		log.info("Path To Save CSV " + pathToSaveCSVFile);
+		log.info("<<end>>  createFolderFileStructureForCsv  <<end>>");
+		return pathToSaveCSVFile;
 	}
 
 	private TransactionReportMetadata createAndSaveReportMetadata(User user, String barcode,
 			String fullyQualifiedFilePath) {
+		log.info("<<start>> In createAndSaveReportMetadata method <<start>>");
 		TransactionReportMetadata transactionReportMetadata = new TransactionReportMetadata();
 		transactionReportMetadata.setCreatedTime(LocalDateTime.now());
 		transactionReportMetadata.setFilePath(fullyQualifiedFilePath.concat(".zip"));
 		transactionReportMetadata.setBarcode(barcode);
 		transactionReportMetadata.setUserId(user.getUserId());
 		transactionReportMetadata = transactionReportMetadataRepository.save(transactionReportMetadata);
+		log.info("<<end>> In createAndSaveReportMetadata method <<end>>");
 		return transactionReportMetadata;
 	}
 
-	@Override
 	public TransactionsApiResponse receiveRequestToRetrievePreElTransactions(String userId, String barcode,
 			Optional<Integer> pageNum, Optional<Integer> pageSize) {
 		log.info("<<start>> In retrievePreElTransactions method <<start>>");
@@ -146,12 +149,10 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 					fullyQualifiedFilePath);
 			fullyQualifiedFilePath = baseFolder.concat(fullyQualifiedFilePath);
 			String zipFolderPath = fullyQualifiedFilePath + ".zip";
-			log.debug("fullyQualifiedFilePath for Async call " + fullyQualifiedFilePath);
+			log.info("fullyQualifiedFilePath for Async call " + zipFolderPath);
 			if (!transactionToBeMapped.isEmpty() && transactionToBeMapped != null) {
 				asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
 						fullyQualifiedFilePath);
-			}
-			if (!transactionToBeMapped.isEmpty() && transactionToBeMapped != null) {
 				Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, pageNum, pageSize);
 				Page<TransactionReportMetadataDto> transactionsToBeSendToUI = transactionMapper
 						.mapTransactionToTransactionReportMetaDataDtos(transactionToMap);
@@ -178,5 +179,6 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		log.info("<<endrt>>convertListToPage<<end>>");
 		return pageToSend;
 	}
+
 
 }

@@ -111,9 +111,8 @@ public class GradingUiFacadeService {
 	@Value("${isTechnologyWattageThresholdFlag}")
 	private boolean isTechnologyWattageThresholdFlag;
 
-	@Value("&{SAPUrl}")
+	@Value("${SAPUrl}")
 	private String SAPUrl;
-
 	@Autowired
 	RestTemplate restTemplate;
 
@@ -314,7 +313,7 @@ public class GradingUiFacadeService {
 				// create private method input will be barcode num
 				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
 						latestSunSimulatorModuleTransaction.getBarcode());
-				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null) {
+				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null && checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length()!=0) {
 					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
 				}
 //				end of my method
@@ -362,9 +361,9 @@ public class GradingUiFacadeService {
 //	Start method
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-		SAPUrl.concat("('" + barcode + "')");
-		log.info(SAPUrl);
-		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(SAPUrl, HttpMethod.GET, null,
+		String sapCallingURL = SAPUrl.concat("('"+ barcode +"')" + "?$format=json");
+		log.info(sapCallingURL);
+		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 				SAPApiResponse.class);
 		if (apiResponse != null) {
 			return apiResponse.getBody();

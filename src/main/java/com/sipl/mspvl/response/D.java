@@ -1,5 +1,6 @@
 package com.sipl.mspvl.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -9,7 +10,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class D {
-	 Metadata __metadataObject;
-	 private String Gernr;
-	 private String Msg;
+	Metadata __metadata;
+	@JsonProperty("Gernr")
+	private String Gernr;
+	@JsonProperty("Msg")
+	private String Msg;
 }

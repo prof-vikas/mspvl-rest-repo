@@ -23,11 +23,6 @@ public interface TransactionReportController {
 			@RequestParam String barcode, @RequestParam Optional<Integer> pageNum,
 			@RequestParam Optional<Integer> pageSize);
 
-	/*
-	 * @GetMapping("/retrieveReportTransactions/{userId}")
-	 * ResponseEntity<TransactionReportApiResponse>
-	 * retrieveReportTransactions(@PathVariable Integer userId);
-	 */
 	@GetMapping("/getTransactionInFile")
 	ResponseEntity<Resource> retrieveTransactionsInFile(@RequestParam String filePath);
 
