@@ -69,7 +69,8 @@ public class ThresholdMasterService {
 			// old records should be disable
 			for (ThresholdMasterDto thresholdParameterMasters : thresholdMasterDto) {
 				List<ThresholdParameterMasters> existingData = thresholdParameterMasterRepository
-						.findActiveThresholdValueBasedOnKey(thresholdParameterMasters.getKeyElement());
+						.findActiveThresholdValueBasedOnKey(thresholdParameterMasters.getWattageId(),
+								thresholdParameterMasters.getKeyElement());
 				if (existingData.size() > 0 || !existingData.isEmpty()) {
 					for (ThresholdParameterMasters parameterMasters : existingData) {
 						parameterMasters.setIsActive(false);
@@ -111,7 +112,6 @@ public class ThresholdMasterService {
 		return new ThresholdMasterApiResponse(null, HttpStatus.NOT_FOUND,
 				"Threshold Value Based on Wattage and Technology Not Updated", true);
 	}
-
 	public ThresholdMasterApiResponse addThresholdDataBasedOnWattageAndTechnology(
 			List<ThresholdMasterDto> thresholdMasterDto) {
 		log.info("<<start>>addWattageAndTechnology<<start>>");
