@@ -117,7 +117,7 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		return transactionReportMetadata;
 	}
 
-	public TransactionsApiResponse receiveRequestToRetrievePreElTransactions(String userId, String barcode,
+	public TransactionsApiResponse receiveRequestToRetrieveTransactions(String userId, String barcode,
 			Optional<Integer> pageNum, Optional<Integer> pageSize) {
 		log.info("<<start>> In retrievePreElTransactions method <<start>>");
 		log.debug("Current Thread Name " + Thread.currentThread().getName());

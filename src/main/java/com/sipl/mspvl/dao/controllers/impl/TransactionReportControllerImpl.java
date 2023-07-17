@@ -41,11 +41,11 @@ public class TransactionReportControllerImpl implements TransactionReportControl
 	}
 
 	@Override
-	public ResponseEntity<TransactionsApiResponse> receiveRequestToRetrievePreElTransactions(String userId,
+	public ResponseEntity<TransactionsApiResponse> receiveRequestToRetrieveTransactions(String userId,
 			String barcode, Optional<Integer> pageNum, Optional<Integer> pageSize) {
 		log.info("<<start>> receiveRequestToRetrievePreElTransactions endpoint called <<start>>");
 		ResponseEntity<TransactionsApiResponse> responseEntity = new ResponseEntity<>(
-				transactionReportService.receiveRequestToRetrievePreElTransactions(userId, barcode, pageNum, pageSize),
+				transactionReportService.receiveRequestToRetrieveTransactions(userId, barcode, pageNum, pageSize),
 				HttpStatus.OK);
 		log.info("<<end>> receiveRequestToRetrievePreElTransactions <<end>>");
 		return responseEntity;

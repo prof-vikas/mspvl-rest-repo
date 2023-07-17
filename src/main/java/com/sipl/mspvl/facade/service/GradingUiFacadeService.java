@@ -113,6 +113,7 @@ public class GradingUiFacadeService {
 
 	@Value("${SAPUrl}")
 	private String SAPUrl;
+
 	@Autowired
 	RestTemplate restTemplate;
 
@@ -134,9 +135,12 @@ public class GradingUiFacadeService {
 
 	@Autowired
 	private GlobalThresholdParameterRepository globalThresholdParameterRepository;
-	
+
 	@Value("${folder.path}")
 	private String baseFolder;
+
+	@Value("${isSAPAPIcallingEnable}")
+	private boolean flag;
 
 	@Value("${SAPUsername}")
 	private String SAPUsername;
@@ -146,7 +150,6 @@ public class GradingUiFacadeService {
 
 	@Autowired
 	AsyncProcessor asyncProcessor;
-
 
 	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionforBarcode(
 			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
@@ -311,11 +314,15 @@ public class GradingUiFacadeService {
 				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
 				// call third party api
 				// create private method input will be barcode num
-				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
-						latestSunSimulatorModuleTransaction.getBarcode());
-				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null && checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length()!=0) {
-					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+				if (flag == true) {
+					SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
+							latestSunSimulatorModuleTransaction.getBarcode());
+					if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+							&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
+						return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+					}
 				}
+
 //				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
@@ -359,9 +366,10 @@ public class GradingUiFacadeService {
 	}
 
 //	Start method
+
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-		String sapCallingURL = SAPUrl.concat("('"+ barcode +"')" + "?$format=json");
+		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
 		log.info(sapCallingURL);
 		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 				SAPApiResponse.class);
@@ -550,21 +558,21 @@ public class GradingUiFacadeService {
 			for (String barcode : barcodeToFetch) {
 				List<Transaction> transactionFetchedFromDb = transactionRespository
 						.findAllPreviousTransactionBasedOnInputField(barcode);
-				
+
 				if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
 					transactionToBeMapped.addAll(transactionFetchedFromDb);
 				}
-				
+
 			}
 			String fullyQualifiedFilePath = createFolderFileStructureForCsv();
-			
-			TransactionDto dto=new TransactionDto();
-		//	dto.setFilepath(fullyQualifiedFilePath);
-			asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(
-					transactionToBeMapped, fullyQualifiedFilePath);
-			
+
+			TransactionDto dto = new TransactionDto();
+			// dto.setFilepath(fullyQualifiedFilePath);
+			asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
+					fullyQualifiedFilePath);
+
 			Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, page, size);
-			
+
 			Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
 					.mapTransactionToTransactionDto(transactionToMap);
 			LocalDateTime endTime = LocalDateTime.now();
@@ -601,7 +609,7 @@ public class GradingUiFacadeService {
 		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
 		return twoDecimalPoint;
 	}
-	
+
 	private String createFolderFileStructureForCsv() {
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHss");
 		LocalDateTime now = LocalDateTime.now();

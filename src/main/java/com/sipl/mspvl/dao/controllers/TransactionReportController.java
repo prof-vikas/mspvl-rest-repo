@@ -19,7 +19,7 @@ import com.sipl.mspvl.response.TransactionsApiResponse;
 public interface TransactionReportController {
 
 	@GetMapping("/receiveRequestToRetrievePreElTransactions/")
-	ResponseEntity<TransactionsApiResponse> receiveRequestToRetrievePreElTransactions(@RequestParam String userId,
+	ResponseEntity<TransactionsApiResponse> receiveRequestToRetrieveTransactions(@RequestParam String userId,
 			@RequestParam String barcode, @RequestParam Optional<Integer> pageNum,
 			@RequestParam Optional<Integer> pageSize);
 

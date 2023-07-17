@@ -12,6 +12,6 @@ import com.sipl.mspvl.response.TransactionsApiResponse;
 public interface TransactionReportService  {
 	ResponseEntity<Resource> retrieveTransactionsInFile(String filePath);
 
-	TransactionsApiResponse receiveRequestToRetrievePreElTransactions(String userId, String barcode, Optional<Integer> pageNum,
+	TransactionsApiResponse receiveRequestToRetrieveTransactions(String userId, String barcode, Optional<Integer> pageNum,
 			Optional<Integer> pageSize);
 }
