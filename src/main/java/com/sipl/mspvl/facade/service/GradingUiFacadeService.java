@@ -152,67 +152,74 @@ public class GradingUiFacadeService {
 	@Value("${SAPPassword}")
 	private String SAPPassword;
 
+	@Value("${isSAPApiCallingEnabled}")
+	private Boolean isSAPApiCallingEnabled;
+
 	@Autowired
 	AsyncProcessor asyncProcessor;
 
-	@Async("asyncExecutor")
-	public Future<SAPApiResponse> checkHUCreatedOrNotByCallingSAPApiAsync(String barcode) {
-		SAPApiResponse response = checkHUCreatedOrNotByCallingSAPApi(barcode);
-		return new AsyncResult<>(response);
-	}
-
-	@Async("asyncExecutor")
-	public Future<Optional<SunSimulatorModuleTransaction>> fetchLatestSunSimulatorTransactionforBarcodeAsync(
-			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
-		Optional<SunSimulatorModuleTransaction> result = fetchLatestSunSimulatorTransactionForBarcode(
-				moduleScanRequest);
-		return new AsyncResult<>(result);
-	}
+//	@Async("asyncExecutor")
+//	public Future<SAPApiResponse> checkHUCreatedOrNotByCallingSAPApiAsync(String barcode) {
+//		SAPApiResponse response = checkHUCreatedOrNotByCallingSAPApi(barcode);
+//		return new AsyncResult<>(response);
+//	}
+//
+//	@Async("asyncExecutor")
+//	public Future<Optional<SunSimulatorModuleTransaction>> fetchLatestSunSimulatorTransactionforBarcodeAsync(
+//			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
+//		Optional<SunSimulatorModuleTransaction> result = fetchLatestSunSimulatorTransactionForBarcode(
+//				moduleScanRequest);
+//		return new AsyncResult<>(result);
+//	}
 
 	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
 			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
-		
-		log.debug("scanModuleSerialNumber :: fetchLatestSunSimulatorTransactionForBarcode for scan request :: Start ::  " + moduleScanRequest);
-
-		final List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) sunSimulatorRespository
-				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId(),
+		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");
+		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);
+		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
+				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
 						moduleScanRequest.getModuleLineName());
-		log.debug("Sun Simulator list for module line: " + moduleScanRequest.getModuleLineId() + ", response: "
+		log.info("Sun Simualtor list for module line: " + moduleScanRequest.getModuleLineId() + ", respone: "
 				+ sunSimulatorsList);
-
-		final List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = sunSimulatorsList.parallelStream()
-				.filter(SunSimulator::isSunSimulatorOnline).map(sunSimulator -> {
-					try {
-						log.info("Calling stored procedure with ModuleSerialNumber: "
-								+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
-								+ sunSimulator.getServerName());
-						SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
-								.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
-										sunSimulator.getServerName());
-						log.debug("Response from SP: " + sunSimulatorModuleTransaction);
-						if (sunSimulatorModuleTransaction != null) {
-							sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
-							sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId());
-							return sunSimulatorModuleTransaction;
-						}
-					} catch (SunSimualtorOfflineException ssoe) {
-						log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
+		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
+		List<String> listOfOfflineSunSimulators = new ArrayList<>();
+		for (SunSimulator sunSimulator : sunSimulatorsList) {
+			try {
+				if (sunSimulator.isSunSimulatorOnline()) {
+					log.info("Calling stored procedure with ModuleSerialNumber: "
+							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
+							+ sunSimulator.getServerName());
+					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = this.storedProcedureService
+							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
+									sunSimulator.getServerName());
+					log.debug("Response from SP: " + sunSimulatorModuleTransaction);
+					if (null != sunSimulatorModuleTransaction) {
+						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
+						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
+						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
+						log.debug(
+								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
-					return null;
-				}).filter(Objects::nonNull).collect(Collectors.toList());
-
-		if (sunSimulatorsList.size() - sunSimulatorModuleTransactionList.size() > 0) {
-			throw new SunSimualtorOfflineException("Sun Simulator is offline: "
-					+ sunSimulatorsList.stream().filter(sunSimulator -> !sunSimulator.isSunSimulatorOnline())
-							.map(SunSimulator::getServerName).collect(Collectors.joining(", ")));
+					continue;
+				}
+				listOfOfflineSunSimulators.add(sunSimulator.getName());
+				log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
+			} catch (SunSimualtorOfflineException ssoe) {
+				listOfOfflineSunSimulators.add(sunSimulator.getName());
+				log.error("Sun Simulator is offline: " + sunSimulator.getName());
+			}
 		}
-		final Optional<SunSimulatorModuleTransaction> latestSunSimulatorTransaction = sunSimulatorModuleTransactionList
-				.stream().max(Comparator.comparing(SunSimulatorModuleTransaction::getCreationTime));
-		log.debug("Latest sun simulator transaction (optional): " + latestSunSimulatorTransaction);
-
-		log.debug("scanModuleSerialNumber :: fetchLatestSunSimulatorTransactionForBarcode  :: End RESP: ");
-		
-		return latestSunSimulatorTransaction;
+		if (listOfOfflineSunSimulators.size() > 1)
+			throw new SunSimualtorOfflineException("Sun Simulators " + (String) listOfOfflineSunSimulators.get(0)
+					+ " and " + (String) listOfOfflineSunSimulators.get(1) + " are both offline");
+		if (listOfOfflineSunSimulators.size() == 1)
+			throw new SunSimualtorOfflineException(
+					"Sun Simulator " + (String) listOfOfflineSunSimulators.get(0) + " is offline");
+		Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
+				.stream().max((transaction1, transaction2) -> transaction1.getCreationTime()
+						.compareTo(transaction2.getCreationTime()));
+		log.debug("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
+		return latestSunSimualtorTransaction;
 	}
 
 	public TransactionApiResponse getLatestRejectedTransactions(String barcode) {
@@ -333,12 +340,15 @@ public class GradingUiFacadeService {
 				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
 				// call third party api
 				// create private method input will be barcode num
-				final Future<SAPApiResponse> sapApiResponseFuture = checkHUCreatedOrNotByCallingSAPApiAsync(
-						latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
-				SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = sapApiResponseFuture.get();
-				if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
-						&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
-					return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+				if (isSAPApiCallingEnabled == true) {
+					final SAPApiResponse sapApiResponseFuture = checkHUCreatedOrNotByCallingSAPApi(
+							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
+					SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = sapApiResponseFuture;
+
+					if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+							&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
+						return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+					}
 				}
 //				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
@@ -389,16 +399,16 @@ public class GradingUiFacadeService {
 
 //	Start method
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
-		log.info("scanModuleSerialNumber :: Start :: ");		
-		
+		log.info("scanModuleSerialNumber :: Start :: ");
+
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
 		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
 		log.info(sapCallingURL);
 		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 				SAPApiResponse.class);
-		
+
 		log.info("scanModuleSerialNumber :: End Resp :: ");
-		
+
 		if (apiResponse != null) {
 			return apiResponse.getBody();
 		}
