@@ -8,13 +8,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Future;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,8 +23,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.AsyncResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -37,6 +31,7 @@ import com.sipl.mspvl.config.ThresholdParamtersConfig;
 import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
 import com.sipl.mspvl.dao.entities.Grade;
 import com.sipl.mspvl.dao.entities.RfidModuleStatus;
+import com.sipl.mspvl.dao.entities.SAPStatus;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.entities.ThresholdParameter;
 import com.sipl.mspvl.dao.entities.Transaction;
@@ -45,6 +40,7 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.repositories.GlobalThresholdParameterRepository;
 import com.sipl.mspvl.dao.repositories.GradeRespository;
 import com.sipl.mspvl.dao.repositories.RfidModuleStatusRepository;
+import com.sipl.mspvl.dao.repositories.SapStatusRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
@@ -156,6 +152,9 @@ public class GradingUiFacadeService {
 	private Boolean isSAPApiCallingEnabled;
 
 	@Autowired
+	SapStatusRepository sapStatusRepository;
+
+	@Autowired
 	AsyncProcessor asyncProcessor;
 
 //	@Async("asyncExecutor")
@@ -200,10 +199,11 @@ public class GradingUiFacadeService {
 						log.debug(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
-					continue;
+				} else {
+					log.info("Sun Simulator: " + sunSimulator.getName() + " is offline");
+					listOfOfflineSunSimulators.add(sunSimulator.getName());
 				}
-				listOfOfflineSunSimulators.add(sunSimulator.getName());
-				log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
+				// continue;
 			} catch (SunSimualtorOfflineException ssoe) {
 				listOfOfflineSunSimulators.add(sunSimulator.getName());
 				log.error("Sun Simulator is offline: " + sunSimulator.getName());
@@ -332,6 +332,7 @@ public class GradingUiFacadeService {
 			LocalDateTime startTime = LocalDateTime.now();
 			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
+			SAPStatus sapStatus = sapStatusRepository.getSapStatusDetails();
 
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionForBarcode(
 					moduleScanRequest);
@@ -340,11 +341,10 @@ public class GradingUiFacadeService {
 				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
 				// call third party api
 				// create private method input will be barcode num
-				if (isSAPApiCallingEnabled == true) {
+				if (sapStatus.getSapStatus() == true) {
 					final SAPApiResponse sapApiResponseFuture = checkHUCreatedOrNotByCallingSAPApi(
 							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
 					SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = sapApiResponseFuture;
-
 					if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
 							&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
 						return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
