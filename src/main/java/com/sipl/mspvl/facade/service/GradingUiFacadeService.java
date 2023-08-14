@@ -10,7 +10,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -31,7 +30,6 @@ import com.sipl.mspvl.config.ThresholdParamtersConfig;
 import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
 import com.sipl.mspvl.dao.entities.Grade;
 import com.sipl.mspvl.dao.entities.RfidModuleStatus;
-import com.sipl.mspvl.dao.entities.SAPStatus;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.entities.ThresholdParameter;
 import com.sipl.mspvl.dao.entities.Transaction;
@@ -40,7 +38,6 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.repositories.GlobalThresholdParameterRepository;
 import com.sipl.mspvl.dao.repositories.GradeRespository;
 import com.sipl.mspvl.dao.repositories.RfidModuleStatusRepository;
-import com.sipl.mspvl.dao.repositories.SapStatusRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
@@ -152,9 +149,6 @@ public class GradingUiFacadeService {
 	private Boolean isSAPApiCallingEnabled;
 
 	@Autowired
-	SapStatusRepository sapStatusRepository;
-
-	@Autowired
 	AsyncProcessor asyncProcessor;
 
 //	@Async("asyncExecutor")
@@ -200,8 +194,8 @@ public class GradingUiFacadeService {
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
 				} else {
-					log.info("Sun Simulator: " + sunSimulator.getName() + " is offline");
 					listOfOfflineSunSimulators.add(sunSimulator.getName());
+					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
 				}
 				// continue;
 			} catch (SunSimualtorOfflineException ssoe) {
@@ -332,7 +326,6 @@ public class GradingUiFacadeService {
 			LocalDateTime startTime = LocalDateTime.now();
 			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
-			SAPStatus sapStatus = sapStatusRepository.getSapStatusDetails();
 
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionForBarcode(
 					moduleScanRequest);
@@ -341,13 +334,17 @@ public class GradingUiFacadeService {
 				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
 				// call third party api
 				// create private method input will be barcode num
-				if (sapStatus.getSapStatus() == true) {
-					final SAPApiResponse sapApiResponseFuture = checkHUCreatedOrNotByCallingSAPApi(
+				if (isSAPApiCallingEnabled == true) {
+					final SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
 							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
-					SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = sapApiResponseFuture;
-					if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
-							&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
-						return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+					if (checkHUCreatedOrNotByCallingSAPApi != null) {
+						if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+								&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
+							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+						}
+					} else {
+						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
+								"Unable to reach SAP application", true);
 					}
 				}
 //				end of my method
@@ -356,10 +353,14 @@ public class GradingUiFacadeService {
 						String rejectionRemark = null;
 						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
 								latestSunSimulatorModuleTransaction.getPMax());
-						CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(() -> {
-							return solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
-						});
-						rejectionRemark = validateFuture.get();
+						/*
+						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
+						 * -> { return solarRFIDValidator.validate(moduleScanRequest,
+						 * convertedPmaxUptoTwoDecimal);
+						 */
+						rejectionRemark = solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
+						// });
+						// rejectionRemark = validateFuture.get();
 						if (rejectionRemark != null) {
 							saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
 							return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
@@ -399,20 +400,22 @@ public class GradingUiFacadeService {
 
 //	Start method
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
-		log.info("scanModuleSerialNumber :: Start :: ");
-
+		log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
+		RestTemplate restTemplate = new RestTemplate();
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
 		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
 		log.info(sapCallingURL);
 		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 				SAPApiResponse.class);
-
-		log.info("scanModuleSerialNumber :: End Resp :: ");
-
-		if (apiResponse != null) {
+		log.info(sapCallingURL);
+		if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: " + apiResponse.getBody());
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
 			return apiResponse.getBody();
+		} else {
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
+			return null;
 		}
-		return null;
 	}
 
 // End Method
