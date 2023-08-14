@@ -8,13 +8,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Future;
-import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,8 +23,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.AsyncResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -200,10 +194,11 @@ public class GradingUiFacadeService {
 						log.debug(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
-					continue;
+				} else {
+					listOfOfflineSunSimulators.add(sunSimulator.getName());
+					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
 				}
-				listOfOfflineSunSimulators.add(sunSimulator.getName());
-				log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
+				// continue;
 			} catch (SunSimualtorOfflineException ssoe) {
 				listOfOfflineSunSimulators.add(sunSimulator.getName());
 				log.error("Sun Simulator is offline: " + sunSimulator.getName());
