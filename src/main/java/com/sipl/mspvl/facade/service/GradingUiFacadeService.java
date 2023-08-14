@@ -356,13 +356,17 @@ public class GradingUiFacadeService {
 						String rejectionRemark = null;
 						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
 								latestSunSimulatorModuleTransaction.getPMax());
-						CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(() -> {
-							return solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
-						});
-						rejectionRemark = validateFuture.get();
-						if (rejectionRemark != null) {
-							saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
-							return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
+						// TODO
+						// Issue found in below code java.lang.stackoverflow error commenting the below
+						// part 13/08/2023
+//						CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(() -> {
+//							return solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
+
+						String rejectionRemark1 = solarRFIDValidator.validate(moduleScanRequest,
+								convertedPmaxUptoTwoDecimal);
+						if (rejectionRemark1 != null) {
+							saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark1);
+							return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark1, true);
 						}
 					} else {
 						String pmaxNotFound = "PMax value not Found in SunSimulator "
