@@ -10,7 +10,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -22,9 +21,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import com.sipl.mspvl.config.ThresholdParamtersConfig;
@@ -336,13 +338,16 @@ public class GradingUiFacadeService {
 				// call third party api
 				// create private method input will be barcode num
 				if (isSAPApiCallingEnabled == true) {
-					final SAPApiResponse sapApiResponseFuture = checkHUCreatedOrNotByCallingSAPApi(
+					final SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
 							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
-					SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = sapApiResponseFuture;
-
-					if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
-							&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
-						return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+					if (checkHUCreatedOrNotByCallingSAPApi != null) {
+						if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+								&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
+							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+						}
+					} else {
+						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
+								"Unable to reach SAP application", true);
 					}
 				}
 //				end of my method
@@ -356,7 +361,6 @@ public class GradingUiFacadeService {
 						// part 13/08/2023
 //						CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(() -> {
 //							return solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
-
 						String rejectionRemark1 = solarRFIDValidator.validate(moduleScanRequest,
 								convertedPmaxUptoTwoDecimal);
 						if (rejectionRemark1 != null) {
@@ -370,7 +374,6 @@ public class GradingUiFacadeService {
 						return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, pmaxNotFound, true);
 					}
 				}
-
 				log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
 				final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
 						latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
@@ -397,21 +400,30 @@ public class GradingUiFacadeService {
 	}
 
 //	Start method
-	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
-		log.info("scanModuleSerialNumber :: Start :: ");
-
-		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
-		log.info(sapCallingURL);
-		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
-				SAPApiResponse.class);
-
-		log.info("scanModuleSerialNumber :: End Resp :: ");
-
-		if (apiResponse != null) {
-			return apiResponse.getBody();
+	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode)  {
+		log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
+		try {
+			//TODO  CONCURRENTEXCEPTION  SO WE HAVE TO SOLVE ISSUE 
+			RestTemplate restTemplate = new RestTemplate();
+			restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
+			String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			log.info(sapCallingURL);
+			ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
+					SAPApiResponse.class);
+			log.info(sapCallingURL);
+			if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {
+				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: " + apiResponse.getBody());
+				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
+				return apiResponse.getBody();
+			} else {
+				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
+				return null;
+			}
+		} catch (Exception e) {
+			log.error("Exception in SAP API ",e);
+			return null;
 		}
-		return null;
+
 	}
 
 // End Method
