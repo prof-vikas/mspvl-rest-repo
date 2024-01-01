@@ -5,6 +5,10 @@ import java.util.List;
 
 import javax.transaction.Transactional;
 
+import org.hibernate.envers.AuditReader;
+import org.hibernate.envers.RevisionType;
+import org.hibernate.envers.query.AuditEntity;
+import org.hibernate.envers.query.AuditQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
@@ -27,6 +31,9 @@ public class GlobalThresholdParameterService {
 
 	@Autowired
 	GlobalThresholdParameterMapper globalThresholdParameterMapper;
+
+	@Autowired
+	AuditReader auditReader;
 
 	@Transactional
 	@CacheEvict(value = "GlobalThresholdParameter", allEntries = true)
@@ -81,7 +88,6 @@ public class GlobalThresholdParameterService {
 				"GlobalThreshold Value Not Updated Successfully", true);
 	}
 
-	
 	public GlobalThresholdParameterApiResponse getGlobalThresholdParametersValue() {
 		log.info("<<start>>getGlobalThresholdParametersValue<<start>>");
 		try {
@@ -105,5 +111,24 @@ public class GlobalThresholdParameterService {
 		log.info("<<end>>getGlobalThresholdParametersValue<<end>>");
 		return new GlobalThresholdParameterApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR,
 				"Internal Server Error", true);
+	}
+
+	public com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse audit() {
+		try {
+			AuditQuery q = auditReader.createQuery().forRevisionsOfEntity(GlobalThresholdParameterMaster.class, true,
+					true);
+			q.add(AuditEntity.revisionType().eq(RevisionType.DEL));
+			List<GlobalThresholdParameterMaster> audit = q.getResultList();
+			if (audit.isEmpty()) {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null, "No Data Available",
+						true);
+			} else {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, HttpStatus.FOUND,
+						"Data Found", true);
+			}
+		} catch (Exception e) {
+		}
+		return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null,
+				"Error Occured Retriving Data", true);
 	}
 }

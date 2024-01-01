@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.hibernate.envers.AuditReader;
+import org.hibernate.envers.RevisionType;
+import org.hibernate.envers.query.AuditEntity;
+import org.hibernate.envers.query.AuditQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
@@ -57,6 +61,9 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 
 	@Value("${folder.path}")
 	private String baseFolder;
+
+	@Autowired
+	AuditReader auditReader;
 
 	public ResponseEntity<Resource> retrieveTransactionsInFile(String filePath) {
 		log.info("<<start>> In retrieveTransactionsInFile method <<start>>");
@@ -180,5 +187,22 @@ public class TransactionReportServiceImpl implements TransactionReportService {
 		return pageToSend;
 	}
 
+	public com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse audit() {
+		try {
+			AuditQuery q = auditReader.createQuery().forRevisionsOfEntity(TransactionReportMetadata.class, true, true);
+			q.add(AuditEntity.revisionType().eq(RevisionType.DEL));
+			List<TransactionReportMetadata> audit = q.getResultList();
+			if (audit.isEmpty()) {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null, "No Data Available",
+						true);
+			} else {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, HttpStatus.FOUND,
+						"Data Found", true);
+			}
+		} catch (Exception e) {
+		}
+		return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null,
+				"Error Occured Retriving Data", true);
+	}
 
 }

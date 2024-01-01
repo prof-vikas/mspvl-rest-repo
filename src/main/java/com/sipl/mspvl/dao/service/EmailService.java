@@ -4,6 +4,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.hibernate.envers.AuditReader;
+import org.hibernate.envers.RevisionType;
+import org.hibernate.envers.query.AuditEntity;
+import org.hibernate.envers.query.AuditQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,6 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Slf4j
 public class EmailService {
+
+	@Autowired
+	AuditReader auditReader;
 
 	@Autowired
 	private EmailRepository emailRespository;
@@ -91,8 +98,7 @@ public class EmailService {
 				log.info("Updated Email with id: " + id + ", active set to false");
 				final EmailDto emailDtoToSend = emailMapper.mapEmailToEmailDto(emailFromDb);
 				log.info("Sending updated emailIdFetchedFromDb response: " + emailDtoToSend);
-				return new EmailApiResponse(emailDtoToSend, null, HttpStatus.OK, "EmailId deleted successfully",
-						false);
+				return new EmailApiResponse(emailDtoToSend, null, HttpStatus.OK, "EmailId deleted successfully", false);
 			} else {
 				return new EmailApiResponse(null, null, HttpStatus.NOT_FOUND, "EmailId doesn't exists", true);
 			}
@@ -122,5 +128,23 @@ public class EmailService {
 			log.error("Database connectivity error,Name: " + emailDto.getName() + ", Error: ", e);
 			return new EmailApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 		}
+	}
+
+	public com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse audit() {
+		try {
+			AuditQuery q = auditReader.createQuery().forRevisionsOfEntity(EmailMaster.class, true, true);
+			q.add(AuditEntity.revisionType().eq(RevisionType.DEL));
+			List<EmailMaster> audit = q.getResultList();
+			if (audit.isEmpty()) {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null, "No Data Available",
+						true);
+			} else {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, HttpStatus.FOUND,
+						"Data Found", true);
+			}
+		} catch (Exception e) {
+		}
+		return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null,
+				"Error Occured Retriving Data", true);
 	}
 }

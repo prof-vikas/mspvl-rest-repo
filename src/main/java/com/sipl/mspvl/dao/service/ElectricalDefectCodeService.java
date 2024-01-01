@@ -6,6 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.hibernate.envers.AuditReader;
+import org.hibernate.envers.RevisionType;
+import org.hibernate.envers.query.AuditEntity;
+import org.hibernate.envers.query.AuditQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
@@ -30,6 +34,9 @@ public class ElectricalDefectCodeService {
 
 	@Autowired
 	private ElectricalDefectCodeMapper electricalDefectCodeMapper;
+
+	@Autowired
+	AuditReader auditReader;
 
 	@Cacheable
 	public ElectricalDefectCodeApiResponse getAll() {
@@ -237,5 +244,23 @@ public class ElectricalDefectCodeService {
 			log.error("ElectricalDefectCode getAll Exception: ", e);
 		}
 		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
+	}
+
+	public com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse audit() {
+		try {
+			AuditQuery q = auditReader.createQuery().forRevisionsOfEntity(ElectricalDefectCode.class, true, true);
+			q.add(AuditEntity.revisionType().eq(RevisionType.DEL));
+			List<ElectricalDefectCode> audit = q.getResultList();
+			if (audit.isEmpty()) {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null, "No Data Available",
+						true);
+			} else {
+				return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, HttpStatus.FOUND,
+						"Data Found", true);
+			}
+		} catch (Exception e) {
+		}
+		return new com.sipl.mspvl.dao.service.sp.response.AuditReaderResponse(null, null,
+				"Error Occured Retriving Data", true);
 	}
 }

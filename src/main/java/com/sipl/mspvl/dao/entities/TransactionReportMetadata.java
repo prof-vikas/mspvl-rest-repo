@@ -9,11 +9,14 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
+
 import lombok.Data;
 
 @Data
 @Entity
 @Table(name = "transaction_report_metadata")
+@Audited
 public class TransactionReportMetadata {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

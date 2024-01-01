@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.hibernate.JDBCException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -260,42 +261,102 @@ public class GradingUiFacadeService {
 	private ModuleScanResponse validateAndSaveModuleTransaction(
 			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, int userId) {
 		log.info("<<start>>validateAndSaveModuleTransaction<<start>>");
-		log.info("In method validateAndSaveModuleTransaction" + latestSunSimulatorModuleTransaction + userId);
-		final Transaction transactionMappedFromSunSimTransaction = transactionMapper
-				.mapSunSimulatorModuleTransactionToTransaction(latestSunSimulatorModuleTransaction);
-		log.info("Transaction Id Is " + transactionMappedFromSunSimTransaction.getId());
-		log.info("SunsimPk is " + transactionMappedFromSunSimTransaction.getSunSimPk());
-		transactionMappedFromSunSimTransaction.setUser(new User(userId));
-		transactionMappedFromSunSimTransaction
-				.setSunSimulator(new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
-		transactionMappedFromSunSimTransaction.setIsCompleted(false);
-		transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
-		transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
-		transactionMappedFromSunSimTransaction.setIsReviewed(false);
-		transactionMappedFromSunSimTransaction.setIsApprovedByAdmin(false);
-		transactionMappedFromSunSimTransaction.setPMax(String.valueOf(latestSunSimulatorModuleTransaction.getPMax()));
-		RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
-		if (rfidModuleStatus.getRfidStatus() == true) {
-			transactionMappedFromSunSimTransaction.setIsRfidSet(true);
-		} else {
-			transactionMappedFromSunSimTransaction.setIsRfidSet(false);
+		try {
+			log.info("In method validateAndSaveModuleTransaction" + latestSunSimulatorModuleTransaction + userId);
+			final Transaction transactionMappedFromSunSimTransaction = transactionMapper
+					.mapSunSimulatorModuleTransactionToTransaction(latestSunSimulatorModuleTransaction);
+			log.info("Transaction Id Is " + transactionMappedFromSunSimTransaction.getId());
+			log.info("SunsimPk is " + transactionMappedFromSunSimTransaction.getSunSimPk());
+			transactionMappedFromSunSimTransaction.setUser(new User(userId));
+			transactionMappedFromSunSimTransaction
+					.setSunSimulator(new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
+			transactionMappedFromSunSimTransaction.setIsCompleted(false);
+			transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
+			transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
+			transactionMappedFromSunSimTransaction.setIsReviewed(false);
+			transactionMappedFromSunSimTransaction.setIsApprovedByAdmin(false);
+			transactionMappedFromSunSimTransaction
+					.setPMax(String.valueOf(latestSunSimulatorModuleTransaction.getPMax()));
+			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
+			if (rfidModuleStatus.getRfidStatus() == true) {
+				transactionMappedFromSunSimTransaction.setIsRfidSet(true);
+			} else {
+				transactionMappedFromSunSimTransaction.setIsRfidSet(false);
+			}
+			updateTransactionWithValidationRemarks(transactionMappedFromSunSimTransaction);
+			transactionMappedFromSunSimTransaction
+					.setClassLabel(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
+			transactionMappedFromSunSimTransaction
+					.setClassDescription(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
+			log.info("Inserting transaction to DB");
+			log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
+			final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
+			log.info("Transaction saved to DB: " + savedTransaction.getId());
+			final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+					.mapTransactionToModuleScanResponse(savedTransaction);
+			moduleScanResponse.setSunSimulatorName(latestSunSimulatorModuleTransaction.getSunSimulatorName());
+			log.debug("Sending moduleScanResponse: " + moduleScanResponse);
+			log.info("<<end>>validateAndSaveModuleTransaction<<end>>");
+			return moduleScanResponse;
+		} catch (JDBCException e) {
+			log.error("Exception while saving data JDBC connection: ", e);
+		} catch (Exception e) {
+			log.error("Exception: ", e);
 		}
-		updateTransactionWithValidationRemarks(transactionMappedFromSunSimTransaction);
-		transactionMappedFromSunSimTransaction
-				.setClassLabel(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
-		transactionMappedFromSunSimTransaction
-				.setClassDescription(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
-		log.info("Inserting transaction to DB");
-		log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
-		final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
-		log.debug("Transaction saved to DB: " + savedTransaction);
-		final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-				.mapTransactionToModuleScanResponse(savedTransaction);
-		moduleScanResponse.setSunSimulatorName(latestSunSimulatorModuleTransaction.getSunSimulatorName());
-		log.debug("Sending moduleScanResponse: " + moduleScanResponse);
-		log.info("<<end>>validateAndSaveModuleTransaction<<end>>");
-		return moduleScanResponse;
+		return null;
 	}
+
+//	private ModuleScanResponse validateAndSaveModuleTransaction(
+//			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, int userId) {
+//		log.info("GradingUiFacadeService :: scanModuleSerialNumber :: validateAndSaveModuleTransaction start");
+//		log.debug("In method validateAndSaveModuleTransaction" + latestSunSimulatorModuleTransaction + userId);
+//
+//		Transaction transactionMappedFromSunSimTransaction = null;
+//		ModuleScanResponse moduleScanResponse = null;
+//
+//		try {
+//			transactionMappedFromSunSimTransaction = transactionMapper
+//					.mapSunSimulatorModuleTransactionToTransaction(latestSunSimulatorModuleTransaction);
+//			log.info("Transaction Id Is " + transactionMappedFromSunSimTransaction.getId());
+//			log.info("SunsimPk is " + transactionMappedFromSunSimTransaction.getSunSimPk());
+//			transactionMappedFromSunSimTransaction.setUser(new User(userId));
+//			transactionMappedFromSunSimTransaction
+//					.setSunSimulator(new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
+//			transactionMappedFromSunSimTransaction.setIsCompleted(false);
+//			transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
+//			transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
+//			transactionMappedFromSunSimTransaction.setIsReviewed(false);
+//			transactionMappedFromSunSimTransaction.setIsApprovedByAdmin(false);
+//			transactionMappedFromSunSimTransaction
+//					.setPMax(String.valueOf(latestSunSimulatorModuleTransaction.getPMax()));
+//			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
+//			if (rfidModuleStatus.getRfidStatus() == true) {
+//				transactionMappedFromSunSimTransaction.setIsRfidSet(true);
+//			} else {
+//				transactionMappedFromSunSimTransaction.setIsRfidSet(false);
+//			}
+//			updateTransactionWithValidationRemarks(transactionMappedFromSunSimTransaction);
+//			transactionMappedFromSunSimTransaction
+//					.setClassLabel(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
+//			transactionMappedFromSunSimTransaction
+//					.setClassDescription(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
+//			log.info("Inserting transaction to DB");
+//			final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
+//			log.debug("Transaction saved to DB: " + savedTransaction);
+//			moduleScanResponse = moduleScanResponseMapper.mapTransactionToModuleScanResponse(savedTransaction);
+//			moduleScanResponse.setSunSimulatorName(latestSunSimulatorModuleTransaction.getSunSimulatorName());
+//			log.debug("Sending moduleScanResponse: " + moduleScanResponse);
+//		} catch (Exception e) {
+//			log.error("Exception occurred in validateAndSaveModuleTransaction method: ", e);
+////			// Return a failed response to the client.
+////			moduleScanResponse = new ModuleScanResponse();
+////			moduleScanResponse.setStatus("Failed");
+////			moduleScanResponse.setMessage(e.getMessage());
+//		}
+//
+//		log.info("GradingUiFacadeService :: scanModuleSerialNumber :: validateAndSaveModuleTransaction end");
+//		return moduleScanResponse;
+//	}
 
 	private void saveFailedRFIDTransaction(ModuleScanRequest moduleScanRequest, String rejectionRemark) {
 		try {
@@ -400,10 +461,10 @@ public class GradingUiFacadeService {
 	}
 
 //	Start method
-	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode)  {
+	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
 		log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
 		try {
-			//TODO  CONCURRENTEXCEPTION  SO WE HAVE TO SOLVE ISSUE 
+			// TODO CONCURRENTEXCEPTION SO WE HAVE TO SOLVE ISSUE
 			RestTemplate restTemplate = new RestTemplate();
 			restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
 			String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
@@ -420,7 +481,7 @@ public class GradingUiFacadeService {
 				return null;
 			}
 		} catch (Exception e) {
-			log.error("Exception in SAP API ",e);
+			log.error("Exception in SAP API ", e);
 			return null;
 		}
 
