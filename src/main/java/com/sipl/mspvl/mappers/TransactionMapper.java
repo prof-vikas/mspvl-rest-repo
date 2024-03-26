@@ -17,6 +17,7 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.service.sp.model.DashboardTransaction;
 import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.dtos.TransactionReportDto;
+import com.sipl.mspvl.dtos.TransactionReportMetadataDto;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
@@ -98,5 +99,25 @@ public interface TransactionMapper {
 			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull") })
 	TransactionReportDto mapTransactionToTransactionReportDto(Transaction transaction);
 
+	@Mappings({ @Mapping(target = "grade", source = "grade", qualifiedByName = "getGrade"),
+			@Mapping(target = "remark", source = "remark1"),
+			@Mapping(target = "visualDefect", source = "visualDefectCode", qualifiedByName = "getVisualDefectCode"),
+			@Mapping(target = "electricalDefect", source = "electricalDefectCode", qualifiedByName = "getElectricalDefectCode"),
+			@Mapping(target = "moduleSerialNumber", source = "barcode"),
+			@Mapping(target = "user", source = "user.userId"),
+			@Mapping(target = "transactionTime", source = "transaction.creationTime"), // dateFormat
+			@Mapping(target = "sunSimulatorName", source = "sunSimulator.name"),
+			@Mapping(target = "rserie", source = "transaction.rserie"),
+			@Mapping(target = "rshunt", source = "transaction.rshunt"),
+			@Mapping(target = "lineName", source = "transaction.sunSimulator.moduleLine.name"),
+			@Mapping(target = "visualDefectLocation", source = "visualDefectLocation", qualifiedByName = "getEmptyStringIfNull"),
+			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull") })
+	TransactionReportMetadataDto mapTransactionToTransactionReportMetaDataDto(Transaction transaction);
+
 	List<TransactionReportDto> mapTransactionsToTransactionReportDtos(List<Transaction> getGradeUpdateTransactions);
+
+	default Page<TransactionReportMetadataDto> mapTransactionToTransactionReportMetaDataDtos(
+			Page<Transaction> transactionToMap) {
+		return transactionToMap.map(this::mapTransactionToTransactionReportMetaDataDto);
+	}
 }

@@ -34,11 +34,13 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 	// Barcode Id
 	@Override
 	public String validate(ModuleScanRequest moduleScanRequest, String pMax) {
+		log.info(" scanModuleSerialNumber :: validate : Start ");
+				
 		log.info("<<Start>> SolarRFIDValidator.validate : module serial number -> "
 				+ moduleScanRequest.getModuleSerialNumber());
 		StringBuilder rejectionRemark = new StringBuilder();
 		final List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) sunSimulatorRespository
-				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId());
+				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId(), moduleScanRequest.getModuleLineName());
 		log.info("Sun Simualtor list for module line: " + moduleScanRequest.getModuleLineId() + ", respone: "
 				+ sunSimulatorsList);
 		final List<String> listOfOfflineSunSimulators = new ArrayList<>();
@@ -95,6 +97,9 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 			}
 		}
 		log.info("<<end>> rejectionRemark -> " + rejectionRemark);
+		
+		log.info(" scanModuleSerialNumber :: validate : End RESP ");
+		
 		return rejectionRemark.toString();
 	}
 }

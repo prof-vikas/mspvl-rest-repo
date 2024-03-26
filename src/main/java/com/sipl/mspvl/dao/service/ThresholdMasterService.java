@@ -69,7 +69,7 @@ public class ThresholdMasterService {
 			// old records should be disable
 			for (ThresholdMasterDto thresholdParameterMasters : thresholdMasterDto) {
 				List<ThresholdParameterMasters> existingData = thresholdParameterMasterRepository
-						.findActiveThresholdValueBasedOnKey(thresholdParameterMasters.getKeyElement());
+						.findActiveThresholdValueBasedOnKey(thresholdParameterMasters.getWattageId(),thresholdParameterMasters.getKeyElement());
 				if (existingData.size() > 0 || !existingData.isEmpty()) {
 					for (ThresholdParameterMasters parameterMasters : existingData) {
 						parameterMasters.setIsActive(false);
