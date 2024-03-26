@@ -1,8 +1,11 @@
 package com.sipl.mspvl.facade.service;
 
+import java.io.File;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,10 +15,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
 import com.sipl.mspvl.config.ThresholdParamtersConfig;
 import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
@@ -43,9 +52,11 @@ import com.sipl.mspvl.request.ModuleScanRequest;
 import com.sipl.mspvl.response.GradingSubmitApiResponse;
 import com.sipl.mspvl.response.ModuleScanApiResponse;
 import com.sipl.mspvl.response.ModuleScanResponse;
+import com.sipl.mspvl.response.SAPApiResponse;
 import com.sipl.mspvl.response.TransactionApiResponse;
 import com.sipl.mspvl.response.TransactionForBarcodeScanPageApiResponse;
 import com.sipl.mspvl.response.TransactionPageApiResponse;
+import com.sipl.mspvl.utilites.AsyncProcessor;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
 
@@ -101,6 +112,11 @@ public class GradingUiFacadeService {
 	@Value("${isTechnologyWattageThresholdFlag}")
 	private boolean isTechnologyWattageThresholdFlag;
 
+	@Value("${SAPUrl}")
+	private String SAPUrl;
+	@Autowired
+	RestTemplate restTemplate;
+
 	@Autowired
 	@Qualifier("SolarRFIDValidator")
 	private IPreSunSimValidator solarRFIDValidator;
@@ -120,47 +136,80 @@ public class GradingUiFacadeService {
 	@Autowired
 	private GlobalThresholdParameterRepository globalThresholdParameterRepository;
 
-	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionforBarcode(
+	@Value("${folder.path}")
+	private String baseFolder;
+
+	@Value("${SAPUsername}")
+	private String SAPUsername;
+
+	@Value("${SAPPassword}")
+	private String SAPPassword;
+
+	@Value("${isSAPApiCallingEnabled}")
+	private Boolean isSAPApiCallingEnabled;
+
+	@Autowired
+	AsyncProcessor asyncProcessor;
+
+//	@Async("asyncExecutor")
+//	public Future<SAPApiResponse> checkHUCreatedOrNotByCallingSAPApiAsync(String barcode) {
+//		SAPApiResponse response = checkHUCreatedOrNotByCallingSAPApi(barcode);
+//		return new AsyncResult<>(response);
+//	}
+//
+//	@Async("asyncExecutor")
+//	public Future<Optional<SunSimulatorModuleTransaction>> fetchLatestSunSimulatorTransactionforBarcodeAsync(
+//			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
+//		Optional<SunSimulatorModuleTransaction> result = fetchLatestSunSimulatorTransactionForBarcode(
+//				moduleScanRequest);
+//		return new AsyncResult<>(result);
+//	}
+
+	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
 			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
 		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");
 		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);
-		final List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) sunSimulatorRespository
-				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId());
+		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
+				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
+						moduleScanRequest.getModuleLineName());
 		log.info("Sun Simualtor list for module line: " + moduleScanRequest.getModuleLineId() + ", respone: "
 				+ sunSimulatorsList);
-		final List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
-		final List<String> listOfOfflineSunSimulators = new ArrayList<>();
-		for (final SunSimulator sunSimulator : sunSimulatorsList) {
+		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
+		List<String> listOfOfflineSunSimulators = new ArrayList<>();
+		for (SunSimulator sunSimulator : sunSimulatorsList) {
 			try {
 				if (sunSimulator.isSunSimulatorOnline()) {
 					log.info("Calling stored procedure with ModuleSerialNumber: "
 							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
 							+ sunSimulator.getServerName());
-					final SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
+					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = this.storedProcedureService
 							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
 									sunSimulator.getServerName());
 					log.debug("Response from SP: " + sunSimulatorModuleTransaction);
 					if (null != sunSimulatorModuleTransaction) {
 						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
-						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId());
+						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
 						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
 						log.debug(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
 				} else {
-					listOfOfflineSunSimulators.add(sunSimulator.getServerName());
-					log.debug("Sun Simulator: " + sunSimulator.getServerName() + " is offline");
+					listOfOfflineSunSimulators.add(sunSimulator.getName());
+					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
 				}
-			} catch (final SunSimualtorOfflineException ssoe) {
-				listOfOfflineSunSimulators.add(sunSimulator.getServerName());
-				log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
+				// continue;
+			} catch (SunSimualtorOfflineException ssoe) {
+				listOfOfflineSunSimulators.add(sunSimulator.getName());
+				log.error("Sun Simulator is offline: " + sunSimulator.getName());
 			}
 		}
 		if (listOfOfflineSunSimulators.size() > 1)
-			throw new SunSimualtorOfflineException("Sun Simulators " + listOfOfflineSunSimulators.get(0) + " and "
-					+ listOfOfflineSunSimulators.get(1) + " are both offline");
-
-		final Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
+			throw new SunSimualtorOfflineException("Sun Simulators " + (String) listOfOfflineSunSimulators.get(0)
+					+ " and " + (String) listOfOfflineSunSimulators.get(1) + " are both offline");
+		if (listOfOfflineSunSimulators.size() == 1)
+			throw new SunSimualtorOfflineException(
+					"Sun Simulator " + (String) listOfOfflineSunSimulators.get(0) + " is offline");
+		Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
 				.stream().max((transaction1, transaction2) -> transaction1.getCreationTime()
 						.compareTo(transaction2.getCreationTime()));
 		log.debug("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
@@ -203,13 +252,12 @@ public class GradingUiFacadeService {
 		log.info("<<start>>In method getLatestTransactionsForBarcodeScanPage<<start>>");
 		return new TransactionForBarcodeScanPageApiResponse(transactionForBarcodeScanPages, HttpStatus.OK,
 				"Transactions found", false);
-
 	}
 
 	private ModuleScanResponse validateAndSaveModuleTransaction(
 			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction, int userId) {
 		log.info("<<start>>validateAndSaveModuleTransaction<<start>>");
-		log.debug("In method validateAndSaveModuleTransaction" + latestSunSimulatorModuleTransaction + userId);
+		log.info("In method validateAndSaveModuleTransaction" + latestSunSimulatorModuleTransaction + userId);
 		final Transaction transactionMappedFromSunSimTransaction = transactionMapper
 				.mapSunSimulatorModuleTransactionToTransaction(latestSunSimulatorModuleTransaction);
 		log.info("Transaction Id Is " + transactionMappedFromSunSimTransaction.getId());
@@ -235,6 +283,7 @@ public class GradingUiFacadeService {
 		transactionMappedFromSunSimTransaction
 				.setClassDescription(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
 		log.info("Inserting transaction to DB");
+		log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
 		final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
 		log.debug("Transaction saved to DB: " + savedTransaction);
 		final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
@@ -271,22 +320,47 @@ public class GradingUiFacadeService {
 	public ModuleScanApiResponse scanModuleSerialNumber(ModuleScanRequest moduleScanRequest) {
 		log.info("In method scanModuleSerialNumber");
 		try {
-			log.debug("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
+			log.info("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
 			log.info("scanModuleSerialNumber" + moduleScanRequest.getModuleSerialNumber());
+			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
 			LocalDateTime startTime = LocalDateTime.now();
 			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
-			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
-			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionforBarcode(
+
+			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionForBarcode(
 					moduleScanRequest);
 			if (latestOptionalSunSimulatorModuleTransaction.isPresent()) {
 				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
+				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
+				// call third party api
+				// create private method input will be barcode num
+				if (isSAPApiCallingEnabled == true) {
+					final SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
+							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
+					if (checkHUCreatedOrNotByCallingSAPApi != null) {
+						if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+								&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
+							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "Barcode Exists", true);
+						}
+					} else {
+						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
+								"Unable to reach SAP application", true);
+					}
+				}
+//				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
+						String rejectionRemark = null;
 						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
 								latestSunSimulatorModuleTransaction.getPMax());
-						String rejectionRemark = solarRFIDValidator.validate(moduleScanRequest,
-								convertedPmaxUptoTwoDecimal);
+						/*
+						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
+						 * -> { return solarRFIDValidator.validate(moduleScanRequest,
+						 * convertedPmaxUptoTwoDecimal);
+						 */
+						rejectionRemark = solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
+						// });
+						// rejectionRemark = validateFuture.get();
 						if (rejectionRemark != null) {
 							saveFailedRFIDTransaction(moduleScanRequest, rejectionRemark);
 							return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, rejectionRemark, true);
@@ -298,6 +372,7 @@ public class GradingUiFacadeService {
 						return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, pmaxNotFound, true);
 					}
 				}
+
 				log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
 				final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
 						latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId());
@@ -305,10 +380,11 @@ public class GradingUiFacadeService {
 					moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
 					final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
 							HttpStatus.OK, "Module transaction found", false);
-					LocalDateTime endTime = LocalDateTime.now();
-					long diff = ChronoUnit.MILLIS.between(startTime, endTime);
-					log.info(diff + " s :<<end>>scanModuleSerialNumber<<end>>");
 					log.debug("Sending response for module scan request: " + moduleScanApiResponse);
+					LocalDateTime endTime = LocalDateTime.now();
+					Duration duration = Duration.between(startTime, endTime);
+					long diff = duration.getSeconds();
+					log.info(diff + " s: <<end>>scanModuleSerialNumber<<end>>");
 					return moduleScanApiResponse;
 				}
 			}
@@ -318,18 +394,38 @@ public class GradingUiFacadeService {
 		} catch (final Exception e) {
 			log.error("Exception in scanModuleSerialNumber: ", e);
 		}
-		log.debug("Module transaction not found for reuquest: " + moduleScanRequest);
+		log.debug("Module transaction not found for request: " + moduleScanRequest);
 		return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Module transaction not found", true);
 	}
 
+//	Start method
+	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
+		log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
+		RestTemplate restTemplate = new RestTemplate();
+		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
+		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+		log.info(sapCallingURL);
+		ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
+				SAPApiResponse.class);
+		log.info(sapCallingURL);
+		if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: " + apiResponse.getBody());
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
+			return apiResponse.getBody();
+		} else {
+			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
+			return null;
+		}
+	}
+
+// End Method
 	@Transactional
 	public GradingSubmitApiResponse submitGradingInput(GradingSubmitRequest gradingSubmitRequest) {
 		log.info("<<start>>submitGradingInput<<start>>");
 		try {
-			log.debug("Grading submit post request: " + gradingSubmitRequest);
-			log.debug("getModuleSerialNumber" + gradingSubmitRequest.getModuleSerialNumber());
+			log.info("submitGradingInput " + gradingSubmitRequest.getModuleSerialNumber());
 			LocalDateTime startTime = LocalDateTime.now();
-			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
+			log.info("submitGradingInput Enpoint Started at " + startTime);
 			final Optional<Transaction> optionalTransactionById = transactionRespository
 					.findByTransactionId(gradingSubmitRequest.getTransactionId());
 			if (optionalTransactionById.isPresent()) {
@@ -349,17 +445,17 @@ public class GradingUiFacadeService {
 				transactionRespository.save(transactionById);
 				final GradingSubmitApiResponse gradingSubmitApiResponse = new GradingSubmitApiResponse(
 						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK, "Transaction submitted", false);
-				log.debug("Transaction updated, sending response: " + gradingSubmitApiResponse);
+				log.info("Transaction updated, sending response: " + gradingSubmitApiResponse.getModuleSerialNumber());
 				LocalDateTime endTime = LocalDateTime.now();
-				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
-				log.info(diff + " s :<<end>>scanModuleSerialNumber<<end>>");
+				long diff = ChronoUnit.SECONDS.between(startTime, endTime);
+				log.info(diff + " s :<<end>>submitGradingInput<<end>>");
 				log.info("<<end>>submitGradingInput<<end>>");
 				return gradingSubmitApiResponse;
 			} else {
-				final GradingSubmitApiResponse gradingSubmitApiResponse = new GradingSubmitApiResponse(
-						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.NOT_MODIFIED,
-						"Transaction Not Updated", true);
-				return gradingSubmitApiResponse;
+				GradingSubmitApiResponse responseToSend = new GradingSubmitApiResponse(
+						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.NOT_FOUND,
+						"Transaction Already Submitted", true);
+				return responseToSend;
 			}
 		} catch (final Exception e) {
 			log.error("Exception in submitGradingInput: ", e);
@@ -373,12 +469,8 @@ public class GradingUiFacadeService {
 	public GradingSubmitApiResponse updateRejectedTransaction(GradingSubmitRequest gradingSubmitRequest) {
 		log.info("<<start>>In method updateRejectedTransaction<<start>>");
 		try {
-			log.debug("updateRejectedTransaction: " + gradingSubmitRequest);
-			log.debug("updateRejectedTransaction" + gradingSubmitRequest.getModuleSerialNumber());
-			LocalDateTime startTime = LocalDateTime.now();
-			log.info("updateRejectedTransaction Endpoint Started at " + startTime);
 			final Optional<Transaction> rejectedTransactionsFetchFromDb = transactionRespository
-					.findById(gradingSubmitRequest.getTransactionId());
+					.findByRejectedTransactionId(gradingSubmitRequest.getTransactionId());
 			if (rejectedTransactionsFetchFromDb.isPresent()) {
 				final Transaction rejectedTransactionFetchedFromDb = rejectedTransactionsFetchFromDb.get();
 				log.debug("Rejected Transaction Fetched from Db" + rejectedTransactionFetchedFromDb);
@@ -398,17 +490,15 @@ public class GradingUiFacadeService {
 					rejectedTransactionFetchedFromDb
 							.setVisualDefectLocation(gradingSubmitRequest.getVisualDefectLocation());
 					rejectedTransactionFetchedFromDb.setRemark1(gradingSubmitRequest.getRemark2());
-				} else {
+				} else
 					rejectedTransactionFetchedFromDb.setGrade(gradeRespository.getFailedGradeName());
-				}
 
 				final Transaction transactionSaveTodb = transactionRespository.save(rejectedTransactionFetchedFromDb);
 				log.debug("Rejected Transaction updated to Db" + transactionSaveTodb);
-				LocalDateTime endTime = LocalDateTime.now();
-				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
-				log.info(diff + " s :<<end>>updateRejectedTransaction<<end>>");
-				log.info("<<end>>updateRejectedTransaction<<end>>");
 				return new GradingSubmitApiResponse(null, HttpStatus.OK, "Rejected Transaction updated", false);
+			} else {
+				return new GradingSubmitApiResponse(null, HttpStatus.NOT_FOUND, "Rejected Transaction Already Updated",
+						true);
 			}
 		} catch (final Exception e) {
 			log.error("Exception in updateRejectedTransaction: ", e);
@@ -416,7 +506,7 @@ public class GradingUiFacadeService {
 
 		log.debug("Rejected transaction not found for request: " + gradingSubmitRequest);
 		return new GradingSubmitApiResponse(null, HttpStatus.NOT_FOUND, "Rejected Transaction Not updated successfully",
-				true);
+				false);
 	}
 
 	private void updateTransactionWithValidationRemarks(Transaction transactionToBeValidated) {
@@ -424,7 +514,6 @@ public class GradingUiFacadeService {
 		transactionToBeValidated.setIsRejected(false);
 		final StringBuilder rejectionRemark = new StringBuilder();
 		rejectionRemark.append(thresholdLegacyValidator.validate(transactionToBeValidated));
-
 		transactionToBeValidated.setGlobalThresholdParameterMaster(
 				globalThresholdParameterRepository.findAllActiveGlobalThresholdValue());
 		rejectionRemark.append(systemThresholdWithToleranceValidator.validate(transactionToBeValidated));
@@ -434,6 +523,8 @@ public class GradingUiFacadeService {
 		transactionToBeValidated.setThresholdParameter(thresholdParameter);
 
 		if (isTechnologyWattageThresholdFlag == true) {
+			// validateTransactionBasedOnNewThresholdValuesAndTolerance(transactionToBeValidated,
+			// rejectionRemark);
 			rejectionRemark.append(moduleSpecificValidator.validate(transactionToBeValidated));
 		}
 
@@ -479,6 +570,9 @@ public class GradingUiFacadeService {
 				log.debug("Transaction to send " + transactionToBeMapped);
 				TransactionDto transactionToBeSend = transactionMapper.toTransactionDto(transactionToBeMapped);
 				transactionToBeSend.setLineName(transactionToBeMapped.getSunSimulator().getModuleLine().getName());
+				LocalDateTime endTime = LocalDateTime.now();
+				long diff = ChronoUnit.SECONDS.between(startTime, endTime);
+				log.info(diff + " s :<<end>>getLatestTransactionBasedOnBarcodeNo<<end>>");
 				return new TransactionApiResponse(transactionToBeSend, null, HttpStatus.OK,
 						"Previous Transaction Found", false);
 			} else {
@@ -489,37 +583,62 @@ public class GradingUiFacadeService {
 			log.error(" Exception In getLatestTransactionBasedOnBarcodeNo ", e);
 		}
 		LocalDateTime endTime = LocalDateTime.now();
-		long diff = ChronoUnit.MILLIS.between(startTime, endTime);
+		long diff = ChronoUnit.SECONDS.between(startTime, endTime);
 		log.info(diff + " s :<<end>>getLatestTransactionBasedOnBarcodeNo<<end>>");
 		return new TransactionApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", true);
 	}
 
-	public TransactionPageApiResponse getAllPerviousTransactionBasedOnBarcodeNo(String barcode, Optional<Integer> page,
+	public TransactionPageApiResponse getAllPerviousTransactionBasedOnBarcodeNo(String barcodes, Optional<Integer> page,
 			Optional<Integer> size) {
 		log.info("<<start>>getAllPerviousTransactionBasedOnBarcodeNo<<start>>");
 		LocalDateTime startTime = LocalDateTime.now();
 		log.info("Endpoint Started at " + startTime);
 		try {
-			Page<Transaction> transactionFetchedFromDb = transactionRespository
-					.findAllPreviousTransactionBasedOnInputField(barcode,
-							PageRequest.of(page.orElse(0), size.orElse(5)));
-			if (transactionFetchedFromDb != null && transactionFetchedFromDb.getSize() > 0) {
-				log.info("Transactions Fetched From DB ---->" + transactionFetchedFromDb.getSize());
-				Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
-						.mapTransactionToTransactionDto(transactionFetchedFromDb);
-				LocalDateTime endTime = LocalDateTime.now();
-				long diff = ChronoUnit.MILLIS.between(startTime, endTime);
-				log.info(diff + " s :<<end>>getAllPerviousTransactionBasedOnBarcodeNo<<end>>");
-				return new TransactionPageApiResponse(transactionsToBeSendToUI, HttpStatus.FOUND,
-						"Previous Transactions Found For this Module", false);
-			} else {
-				return new TransactionPageApiResponse(null, HttpStatus.NOT_FOUND,
-						"Previous Transactions Not Found this Module", true);
+			String[] barcodeToFetch = barcodes.split(",");
+			log.info("barcodeToFetch " + barcodeToFetch[1]);
+			List<Transaction> transactionToBeMapped = new ArrayList<Transaction>();
+			for (String barcode : barcodeToFetch) {
+				List<Transaction> transactionFetchedFromDb = transactionRespository
+						.findAllPreviousTransactionBasedOnInputField(barcode);
+
+				if (transactionFetchedFromDb != null && !transactionFetchedFromDb.isEmpty()) {
+					transactionToBeMapped.addAll(transactionFetchedFromDb);
+				}
+
 			}
+			String fullyQualifiedFilePath = createFolderFileStructureForCsv();
+
+			TransactionDto dto = new TransactionDto();
+			// dto.setFilepath(fullyQualifiedFilePath);
+			asyncProcessor.retrieveTransactionsAndCreateCSVForTransactionBasedOnBarcodeNo(transactionToBeMapped,
+					fullyQualifiedFilePath);
+
+			Page<Transaction> transactionToMap = convertListToPage(transactionToBeMapped, page, size);
+
+			Page<TransactionDto> transactionsToBeSendToUI = transactionMapper
+					.mapTransactionToTransactionDto(transactionToMap);
+			LocalDateTime endTime = LocalDateTime.now();
+			long diff = ChronoUnit.SECONDS.between(startTime, endTime);
+			log.info(diff + " s :<<end>>getAllPerviousTransactionBasedOnBarcodeNo<<end>>");
+			return new TransactionPageApiResponse(transactionsToBeSendToUI, HttpStatus.FOUND,
+					"Previous Transactions Found For this Module", false);
+
 		} catch (Exception e) {
 			log.error(" Exception In getAllPerviousTransactionBasedOnBarcodeNo ", e);
 		}
 		return new TransactionPageApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", true);
+	}
+
+	private Page<Transaction> convertListToPage(List<Transaction> transactionToBeMapped, Optional<Integer> page,
+			Optional<Integer> size) {
+		log.info("<<start>>convertListToPage<<start>>");
+		Pageable paging = PageRequest.of(page.get(), size.get());
+		int start = Math.min((int) paging.getOffset(), transactionToBeMapped.size());
+		int end = Math.min((start + paging.getPageSize()), transactionToBeMapped.size());
+		Page<Transaction> pageToSend = new PageImpl<>(transactionToBeMapped.subList(start, end), paging,
+				transactionToBeMapped.size());
+		log.info("<<endrt>>convertListToPage<<end>>");
+		return pageToSend;
 	}
 
 	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
@@ -531,5 +650,21 @@ public class GradingUiFacadeService {
 		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
 		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
 		return twoDecimalPoint;
+	}
+
+	private String createFolderFileStructureForCsv() {
+		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHss");
+		LocalDateTime now = LocalDateTime.now();
+
+		String folderName = baseFolder;
+		String fullyQualifiedFilePath = folderName.concat(dtf.format(now));
+		fullyQualifiedFilePath = fullyQualifiedFilePath.replaceAll(" ", "_").replaceAll("-", "_");
+		log.info("File Path  " + fullyQualifiedFilePath);
+
+		boolean isExist = new File(fullyQualifiedFilePath).exists();
+		if (!isExist) {
+			new File(fullyQualifiedFilePath).mkdir();
+		}
+		return fullyQualifiedFilePath;
 	}
 }

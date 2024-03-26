@@ -11,6 +11,8 @@ import com.sipl.mspvl.dao.entities.User;
 public interface UserRespository extends CrudRepository<User, Integer> {
     @Query("select u from User u where u.userId=?1 and u.active =true")
     Optional<User> findByUserActiveId(String userId);
+    
+    
 
     @Query(nativeQuery = true, value = "select * from dbo.user_master where employee_id=?1 and active = 'true' ")
     List<User> findByUser(String userId);
@@ -23,4 +25,7 @@ public interface UserRespository extends CrudRepository<User, Integer> {
 
     @Query("select u from User u where u.userId=?1")
     User findByUserId(String userId);
+    
+	@Query("select u from User u where u.userId=?1")
+	User findByUserId(Integer Id);
 }

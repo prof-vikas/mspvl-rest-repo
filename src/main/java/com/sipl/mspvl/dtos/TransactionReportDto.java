@@ -1,6 +1,9 @@
 package com.sipl.mspvl.dtos;
 
+import java.util.Date;
+
 import com.opencsv.bean.CsvBindByPosition;
+import com.opencsv.bean.CsvDate;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -18,6 +21,10 @@ public class TransactionReportDto {
     @CsvBindByPosition(position = 1)
     private String moduleSerialNumber;
     
+    @CsvDate(value = "yyyy-MM-dd")
+	@CsvBindByPosition(position = 2)
+	private Date transactionDate;
+	
     @CsvBindByPosition(position = 2)
     private String sunSimulatorName;
     
@@ -131,4 +138,13 @@ public class TransactionReportDto {
     
     @CsvBindByPosition(position = 39)
     private String lineName;
+    
+    @CsvBindByPosition(position = 40)
+   	private String moduleLineMaster;
+   	
+   	@CsvBindByPosition(position = 41)
+   	private String sideMaster;
+   	
+   	@CsvBindByPosition(position = 42)
+   	private String shiftMaster;
 }
