@@ -351,8 +351,9 @@ public class GradingUiFacadeService {
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
 						String rejectionRemark = null;
-						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
-								latestSunSimulatorModuleTransaction.getPMax());
+						String convertedPmaxUptoTwoDecimal =latestSunSimulatorModuleTransaction.getPMax();
+//								convertSunSimulatorPmaxValueToTwoDecimal(
+//								latestSunSimulatorModuleTransaction.getPMax());
 						/*
 						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
 						 * -> { return solarRFIDValidator.validate(moduleScanRequest,
@@ -640,17 +641,21 @@ public class GradingUiFacadeService {
 		log.info("<<endrt>>convertListToPage<<end>>");
 		return pageToSend;
 	}
+	
+//TODO
+// Changes done to remove pmax validation coming from sunsimulator mentioned by client 
+// done on 18-04-2024
 
-	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
-		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
-		log.info("Value For Pmax From Sunsimulator is " + pMax);
-		Double d = Double.valueOf(pMax);
-		df.setRoundingMode(RoundingMode.DOWN);
-		String twoDecimalPoint = df.format(d);
-		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
-		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
-		return twoDecimalPoint;
-	}
+//	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
+//		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
+//		log.info("Value For Pmax From Sunsimulator is " + pMax);
+//		Double d = Double.valueOf(pMax);
+//		df.setRoundingMode(RoundingMode.DOWN);
+//		String twoDecimalPoint = df.format(d);
+//		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
+//		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
+//		return twoDecimalPoint;
+//	}
 
 	private String createFolderFileStructureForCsv() {
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHss");
