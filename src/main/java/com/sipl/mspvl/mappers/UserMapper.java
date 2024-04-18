@@ -23,4 +23,6 @@ public interface UserMapper {
 
     @Mappings({ @Mapping(target = "roleId", source = "role.id"), @Mapping(target = "roleName", source = "role.name") })
     UserDto mapUserToUserDto(User user);
+
+	UserDto mapUserToUserDto(String sessionId);
 }

@@ -1,4 +1,5 @@
 package com.sipl.mspvl.dao.controllers.impl;
+import javax.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -11,13 +12,14 @@ import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.response.UserApiResponse;
 
 @Service
-public class UserControllerImpl implements UserController {
-    @Autowired
+public class UserControllerImpl implements UserController{
+
+	@Autowired
     private UserService userService;
 
     @Override
-    public ResponseEntity<UserApiResponse> validateUser(String userId, String password) {
-	return userService.validateUser(userId, password);
+    public ResponseEntity<UserApiResponse> validateUser(String userId, String password, HttpServletRequest request) {
+	return userService.validateUser(userId, password, request);
     }
 
     @Override
@@ -44,4 +46,6 @@ public class UserControllerImpl implements UserController {
     public ResponseEntity<UserApiResponse> deleteById(Integer userId) {
 	return new ResponseEntity<>(userService.deleteById(userId), HttpStatus.OK);
     }
+
+
 }
