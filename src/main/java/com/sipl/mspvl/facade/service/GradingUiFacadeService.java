@@ -65,7 +65,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class GradingUiFacadeService {
-	private static DecimalFormat df = new DecimalFormat("0.00");
+	private static DecimalFormat df = new DecimalFormat("0.0");
 
 	@Autowired
 	private RfidModuleStatusRepository rfidModuleStatusRepository;
@@ -352,8 +352,8 @@ public class GradingUiFacadeService {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
 						String rejectionRemark = null;
 						String convertedPmaxUptoTwoDecimal =latestSunSimulatorModuleTransaction.getPMax();
-//								convertSunSimulatorPmaxValueToTwoDecimal(
-//								latestSunSimulatorModuleTransaction.getPMax());
+								convertSunSimulatorPmaxValueToTwoDecimal(
+								latestSunSimulatorModuleTransaction.getPMax());
 						/*
 						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
 						 * -> { return solarRFIDValidator.validate(moduleScanRequest,
@@ -646,16 +646,16 @@ public class GradingUiFacadeService {
 // Changes done to remove pmax validation coming from sunsimulator mentioned by client 
 // done on 18-04-2024
 
-//	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
-//		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
-//		log.info("Value For Pmax From Sunsimulator is " + pMax);
-//		Double d = Double.valueOf(pMax);
-//		df.setRoundingMode(RoundingMode.DOWN);
-//		String twoDecimalPoint = df.format(d);
-//		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
-//		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
-//		return twoDecimalPoint;
-//	}
+	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
+		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
+		log.info("Value For Pmax From Sunsimulator is " + pMax);
+		Double d = Double.valueOf(pMax);
+		df.setRoundingMode(RoundingMode.DOWN);
+		String twoDecimalPoint = df.format(d);
+		log.info("Converted Sunsiumlator Pmax Value upto two decimal " + twoDecimalPoint);
+		log.info("<<end>>convertSunSimulatorPmaxValueToTwoDecimal<<end>>");
+		return twoDecimalPoint;
+	}
 
 	private String createFolderFileStructureForCsv() {
 		DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HHss");
