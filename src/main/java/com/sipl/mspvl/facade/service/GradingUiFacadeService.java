@@ -351,7 +351,7 @@ public class GradingUiFacadeService {
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
 						String rejectionRemark = null;
-						String convertedPmaxUptoTwoDecimal =latestSunSimulatorModuleTransaction.getPMax();
+						String convertedPmaxUptoTwoDecimal =
 								convertSunSimulatorPmaxValueToTwoDecimal(
 								latestSunSimulatorModuleTransaction.getPMax());
 						/*
@@ -646,7 +646,7 @@ public class GradingUiFacadeService {
 // Changes done to remove pmax validation coming from sunsimulator mentioned by client 
 // done on 18-04-2024
 
-	private String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
+	public String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
 		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
 		log.info("Value For Pmax From Sunsimulator is " + pMax);
 		Double d = Double.valueOf(pMax);
