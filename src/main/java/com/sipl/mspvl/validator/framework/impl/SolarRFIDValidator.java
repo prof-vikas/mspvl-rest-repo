@@ -11,6 +11,7 @@ import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
 import com.sipl.mspvl.exception.SunSimualtorOfflineException;
+import com.sipl.mspvl.facade.service.GradingUiFacadeService;
 import com.sipl.mspvl.models.RfidModuleTransaction;
 import com.sipl.mspvl.request.ModuleScanRequest;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
@@ -26,6 +27,9 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 
 	@Autowired
 	private StoredProcedureService storedProcedureService;
+	
+	@Autowired
+	private GradingUiFacadeService gradingUiFacadeService;
 
 	@Value("${msel.rfid.status}")
 	private String rfidStatus;
@@ -74,10 +78,11 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 							rejectionRemark.append(" & " + sunSimulator.getServerName());
 						}
 					} else if (rfidModuleTransaction.getPMax() == null
-							|| !rfidModuleTransaction.getPMax().equals(pMax)) {
+							|| !validatePmaxDetails(rfidModuleTransaction.getPMax(),pMax)) {
 						if (rejectionRemark.length() == 0) {
 							rejectionRemark.append("Invalid Pmax Value Coming from Sunsimulator " + pMax
-									+ "\n Invalid Pmax Value Coming from RFID " + rfidModuleTransaction.getPMax());
+									+ "\n Invalid Pmax Value Coming from RFID " + gradingUiFacadeService
+											.convertSunSimulatorPmaxValueToTwoDecimal(rfidModuleTransaction.getPMax()));
 						} else {
 							rejectionRemark.append(" & " + sunSimulator.getServerName());
 						}
@@ -101,5 +106,14 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 		log.info(" scanModuleSerialNumber :: validate : End RESP ");
 		
 		return rejectionRemark.toString();
+	}
+
+	private boolean validatePmaxDetails(String rfidPmax, String sunSimulatorPmax) {
+		log.info("<<start>> validatePmaxDetails  <<start>>");
+		String rfidPmaxToOneDecimal = gradingUiFacadeService.convertSunSimulatorPmaxValueToTwoDecimal(rfidPmax);
+		log.info("sunSimulatorPmax value {} ",sunSimulatorPmax);
+		log.info("rfidPmaxToOneDecimal value {} ",rfidPmaxToOneDecimal);
+		log.info("<<end>> validatePmaxDetails  <<end>>");
+		return rfidPmaxToOneDecimal.equals(sunSimulatorPmax);
 	}
 }
