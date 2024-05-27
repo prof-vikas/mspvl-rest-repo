@@ -21,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ import com.sipl.mspvl.config.ThresholdParamtersConfig;
 import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
 import com.sipl.mspvl.dao.entities.Grade;
 import com.sipl.mspvl.dao.entities.RfidModuleStatus;
+import com.sipl.mspvl.dao.entities.SAPStatus;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.entities.ThresholdParameter;
 import com.sipl.mspvl.dao.entities.Transaction;
@@ -38,6 +40,7 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.repositories.GlobalThresholdParameterRepository;
 import com.sipl.mspvl.dao.repositories.GradeRespository;
 import com.sipl.mspvl.dao.repositories.RfidModuleStatusRepository;
+import com.sipl.mspvl.dao.repositories.SapStatusRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
@@ -145,8 +148,8 @@ public class GradingUiFacadeService {
 	@Value("${SAPPassword}")
 	private String SAPPassword;
 
-	@Value("${isSAPApiCallingEnabled}")
-	private Boolean isSAPApiCallingEnabled;
+	@Autowired
+	private SapStatusRepository sapStatusRepository;
 
 	@Autowired
 	AsyncProcessor asyncProcessor;
@@ -326,7 +329,7 @@ public class GradingUiFacadeService {
 			LocalDateTime startTime = LocalDateTime.now();
 			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
-
+			SAPStatus sapStatus = sapStatusRepository.getSapStatusDetails();
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionForBarcode(
 					moduleScanRequest);
 			if (latestOptionalSunSimulatorModuleTransaction.isPresent()) {
@@ -334,7 +337,7 @@ public class GradingUiFacadeService {
 				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
 				// call third party api
 				// create private method input will be barcode num
-				if (isSAPApiCallingEnabled == true) {
+				if (sapStatus.getSapStatus() == true) {
 					final SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
 							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
 					if (checkHUCreatedOrNotByCallingSAPApi != null) {
@@ -344,15 +347,14 @@ public class GradingUiFacadeService {
 						}
 					} else {
 						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
-								"Unable to reach SAP application", true);
+								"SAP application is down or delayed response from SAP", true);
 					}
 				}
 //				end of my method
 				if (rfidModuleStatus.getRfidStatus() == true) {
 					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
 						String rejectionRemark = null;
-						String convertedPmaxUptoTwoDecimal =
-								convertSunSimulatorPmaxValueToTwoDecimal(
+						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
 								latestSunSimulatorModuleTransaction.getPMax());
 						/*
 						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
@@ -402,6 +404,9 @@ public class GradingUiFacadeService {
 //	Start method
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
 		log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
+		SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+		factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
+		factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
 		RestTemplate restTemplate = new RestTemplate();
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
 		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
@@ -641,7 +646,7 @@ public class GradingUiFacadeService {
 		log.info("<<endrt>>convertListToPage<<end>>");
 		return pageToSend;
 	}
-	
+
 //TODO
 // Changes done to remove pmax validation coming from sunsimulator mentioned by client 
 // done on 18-04-2024
