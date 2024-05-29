@@ -16,11 +16,15 @@ import javax.persistence.ManyToMany;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.RelationTargetAuditMode;
+
 import lombok.Data;
 
 @Data
 @Entity
 @Table(name = "transaction_table")
+@Audited
 public class Transaction implements Serializable {
 	private static final long serialVersionUID = 1L;
 
@@ -85,22 +89,27 @@ public class Transaction implements Serializable {
 
 	@ManyToOne
 	@JoinColumn(name = "sun_sim_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private SunSimulator sunSimulator;
 
 	@ManyToOne
 	@JoinColumn(name = "visual_defect_code_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private VisualDefectCode visualDefectCode;
 
 	@ManyToOne
 	@JoinColumn(name = "electrical_defect_code_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private ElectricalDefectCode electricalDefectCode;
 
 	@ManyToOne
 	@JoinColumn(name = "grade_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private Grade grade;
 
 	@ManyToOne
 	@JoinColumn(name = "emp_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private User user;
 
 	@Column(name = "is_table_updated")
@@ -132,21 +141,25 @@ public class Transaction implements Serializable {
 
 	@ManyToOne
 	@JoinColumn(name = "threshold_parameter_fk")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private ThresholdParameter thresholdParameter;
 
 	@ManyToOne
 	@JoinColumn(name = "tolerance_fk")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private Tolerance tolerance;
 
 	@ManyToMany
 	@JoinTable(name = "transaction_threshold_map", joinColumns = {
 			@JoinColumn(name = "transaction_id") }, inverseJoinColumns = { @JoinColumn(name = "threshold_id") })
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private List<ThresholdParameterMasters> thresholdParameterMasters = new ArrayList<ThresholdParameterMasters>();
 
 	@ManyToMany
 	@JoinTable(name = "global_threshold_transaction_map", joinColumns = {
 			@JoinColumn(name = "transaction_id_fk") }, inverseJoinColumns = {
 					@JoinColumn(name = "global_threshold_fk") })
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private List<GlobalThresholdParameterMaster> globalThresholdParameterMaster = new ArrayList<GlobalThresholdParameterMaster>();
 
 	@Column(name = "sun_sim_pk")

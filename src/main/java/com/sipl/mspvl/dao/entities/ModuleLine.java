@@ -12,6 +12,7 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
 import org.springframework.cache.annotation.Cacheable;
 
 import lombok.Data;
@@ -23,6 +24,7 @@ import lombok.NoArgsConstructor;
 //@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @NoArgsConstructor
 @Cacheable
+@Audited
 public class ModuleLine implements Serializable {
 	private static final long serialVersionUID = 1L;
 
