@@ -23,7 +23,7 @@ public class CustomUserDetailService implements UserDetailsService {
 
 	@Override
 	public UserDetails loadUserByUsername(String userId) throws UsernameNotFoundException {
-		final Optional<User> fatchedFromDb = userRespository.findByActiveUserName(userId);
+		final Optional<User> fatchedFromDb = userRespository.findByUserActiveId(userId);
 		if (fatchedFromDb.isPresent()) {
 			return new org.springframework.security.core.userdetails.User(fatchedFromDb.get().getUserId(),
 					fatchedFromDb.get().getPassword(), getAuthority(fatchedFromDb.get()));

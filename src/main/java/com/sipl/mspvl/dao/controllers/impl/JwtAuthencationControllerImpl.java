@@ -1,6 +1,7 @@
 package com.sipl.mspvl.dao.controllers.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.UserRespository;
+import com.sipl.mspvl.dao.service.UserDetailsCacheService;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
@@ -39,13 +41,25 @@ public class JwtAuthencationControllerImpl  implements JwtAuthencationController
 	private UserRespository userRespository;
 	@Autowired
 	private UserMapper userMapper;
+	
+	@Autowired
+    private UserDetailsCacheService userDetailsCacheService;
+	
+	@Value("${cached.tag.expiry.timeout}")
+	private Long cachedTagExpiryTimeout;
 
 	@Override
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) throws Exception {
 		log.info("<<Inside method createAuthenticationToken>>");
 		if (authenticate(request.getUserName(), request.getPassword())) {
 			UserDetails userDetails = this.userDetailsService.loadUserByUsername(request.getUserName());
+			if(isUserLoggedIn(userDetails.getUsername())) {
+				return new JwtAuthResponse(null, null,
+						"User is already logged in from another device. Please logout first or wait for the session to expire.",
+						HttpStatus.UNAUTHORIZED, true);
+			}
 			String token = this.jwtTokenHelper.generateToken(userDetails);
+			storeUserSession(request.getUserName(),token);
 			User user = userRespository.findByUserId(request.getUserName());
 			UserDto userDto = userMapper.mapUserToUserDto(user);
 			userDto.setPassword(null);
@@ -67,6 +81,16 @@ public class JwtAuthencationControllerImpl  implements JwtAuthencationController
 			return false;
 		}
 	}
+	
+	private boolean isUserLoggedIn(String userId) {
+		return userDetailsCacheService.contains(userId);
+	}
 
-
+	private void removeUserSession(String userId) {
+		userDetailsCacheService.remove(userId);
+	}
+	
+	private void storeUserSession(String userId, String token) {
+		userDetailsCacheService.put(userId, token, cachedTagExpiryTimeout);
+	}
 }
