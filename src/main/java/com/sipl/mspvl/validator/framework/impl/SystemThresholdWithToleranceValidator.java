@@ -107,7 +107,7 @@ public class SystemThresholdWithToleranceValidator implements IPostSunSimValidat
 	    boolean isRejected = valueFromSunSimulator < lclValue || valueFromSunSimulator > uclValue;
 	    
 	    log.debug("isRejected --> " + isRejected);
-	    log.info("<<end>>SystemThresholdWithToleranceValidator.isRejected<<end>>");
+	    log.info("<<end>> SystemThresholdWithToleranceValidator.isRejected<<end>>");
 	    return isRejected;
 	}
 }

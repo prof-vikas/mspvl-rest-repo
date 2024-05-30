@@ -1,39 +1,44 @@
 package com.sipl.mspvl.dao.service;
 
-import java.util.concurrent.TimeUnit;
-
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 public class RedisUserDetailsCacheService implements UserDetailsCacheService {
 
-	 private final RedisTemplate<String, String> redisTemplateForToken;
-	 private final ValueOperations<String, String> valueOperations;
+    private final RedisTemplate<String, String> redisTemplateForToken;
+    private final ValueOperations<String, String> valueOperations;
 
-	    public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken) {
-	        this.redisTemplateForToken = redisTemplateForToken;
-	        this.valueOperations = redisTemplateForToken.opsForValue();
-	    }
+    public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken) {
+        this.redisTemplateForToken = redisTemplateForToken;
+        this.valueOperations = redisTemplateForToken.opsForValue();
+    }
 
-	    @Override
-	    public void put(String key, String value, long ttl) {
-	        valueOperations.set(key, value, ttl, TimeUnit.SECONDS);
-	    }
+    @Override
+    public void put(String key, String value) {
+        log.info("Putting key: {} with ttl: {} seconds", key);
+        valueOperations.set(key, value);
+    }
 
-	    @Override
-	    public String get(String key) {
-	        return valueOperations.get(key);
-	    }
+    @Override
+    public String get(String key) {
+        log.info("Getting value for key: {}", key);
+        return valueOperations.get(key);
+    }
 
-	    @Override
-	    public void remove(String key) {
-	    	redisTemplateForToken.delete(key);
-	    }
+    @Override
+    public void remove(String key) {
+        log.info("Removing key: {}", key);
+        redisTemplateForToken.delete(key);
+    }
 
-	    @Override
-	    public boolean contains(String key) {
-	        return redisTemplateForToken.hasKey(key);
-	    }
+    @Override
+    public boolean contains(String key) {
+        log.info("Checking if key: {} exists", key);
+        return redisTemplateForToken.hasKey(key);
+    }
 }

@@ -1,14 +1,10 @@
 package com.sipl.mspvl.dao.service;
 
-import java.util.concurrent.TimeUnit;
-
 import org.ehcache.Cache;
 import org.ehcache.CacheManager;
 import org.ehcache.config.builders.CacheConfigurationBuilder;
 import org.ehcache.config.builders.CacheManagerBuilder;
 import org.ehcache.config.builders.ResourcePoolsBuilder;
-import org.ehcache.expiry.Duration;
-import org.ehcache.expiry.Expirations;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,12 +17,12 @@ public class EhCacheService implements UserDetailsCacheService {
         this.cache = cacheManager.createCache("userCache",
                 CacheConfigurationBuilder.newCacheConfigurationBuilder(
                         String.class, String.class, ResourcePoolsBuilder.heap(100))
-                        .withExpiry(Expirations.timeToLiveExpiration(Duration.of(60, TimeUnit.SECONDS)))
+      //                  .withExpiry(Expirations.timeToLiveExpiration(Duration.of(60, TimeUnit.SECONDS)))
         );
     }
 
     @Override
-    public void put(String key, String value, long ttl) {
+    public void put(String key, String value) {
         cache.put(key, value);
     }
 

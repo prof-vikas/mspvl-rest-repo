@@ -91,6 +91,6 @@ public class JwtAuthencationControllerImpl  implements JwtAuthencationController
 	}
 	
 	private void storeUserSession(String userId, String token) {
-		userDetailsCacheService.put(userId, token, cachedTagExpiryTimeout);
+		userDetailsCacheService.put(userId, token);
 	}
 }
