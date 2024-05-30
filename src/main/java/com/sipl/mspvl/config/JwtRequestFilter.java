@@ -19,6 +19,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.sipl.mspvl.dao.service.UserDetailsCacheService;
 import com.sipl.mspvl.utilites.JwtTokenHelper;
 
 import io.jsonwebtoken.ExpiredJwtException;
@@ -34,9 +35,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 	@Autowired
 	private JwtTokenHelper jwtTokenHelper;
+	
 
 	@Value("${jwt.token.prefix}")
 	public String tokenPrefix;
+	
+	@Value("${cached.tag.expiry.timeout}")
+	private Long cachedTagExpiryTimeout;
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -71,9 +76,9 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		}
 
 		if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+			
 			UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 			if (this.jwtTokenHelper.validateToken(token, userDetails)) {
-
 				UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
 						userDetails, null, userDetails.getAuthorities());
 				usernamePasswordAuthenticationToken
