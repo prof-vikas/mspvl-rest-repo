@@ -1,5 +1,8 @@
 package com.sipl.mspvl.dao.controllers.impl;
 
+import java.time.LocalDateTime;
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -8,6 +11,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -26,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 
-public class JwtAuthencationControllerImpl  implements JwtAuthencationController {
+public class JwtAuthencationControllerImpl implements JwtAuthencationController {
 
 	@Autowired
 	private JwtTokenHelper jwtTokenHelper;
@@ -41,47 +45,99 @@ public class JwtAuthencationControllerImpl  implements JwtAuthencationController
 	private UserRespository userRespository;
 	@Autowired
 	private UserMapper userMapper;
-	
+
 	@Autowired
-    private UserDetailsCacheService userDetailsCacheService;
-	
+	private UserDetailsCacheService userDetailsCacheService;
+
 	@Value("${cached.tag.expiry.timeout}")
 	private Long cachedTagExpiryTimeout;
 
+	@Value("${maxWrongPasswordAttempts}")
+	private Long maxWrongPasswordAttempts;
+
+	@Value("${lockoutDurationMinutes}")
+	private Long lockoutDurationMinutes;
+
+
+
+	
 	@Override
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) throws Exception {
-		log.info("<<Inside method createAuthenticationToken>>");
-		if (authenticate(request.getUserName(), request.getPassword())) {
-			UserDetails userDetails = this.userDetailsService.loadUserByUsername(request.getUserName());
-			if(isUserLoggedIn(userDetails.getUsername())) {
-				return new JwtAuthResponse(null, null,
-						"User is already logged in from another device. Please logout first or wait for the session to expire.",
-						HttpStatus.UNAUTHORIZED, true);
-			}
-			String token = this.jwtTokenHelper.generateToken(userDetails);
-			storeUserSession(request.getUserName(),token);
-			User user = userRespository.findByUserId(request.getUserName());
-			UserDto userDto = userMapper.mapUserToUserDto(user);
-			userDto.setPassword(null);
-			return new JwtAuthResponse(token, userDto, "Authentication Successful", HttpStatus.OK, false);
-		} else {
-			return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+
+		UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
+		
+		if(isUserLoggedIn(userDetails.getUsername())) {
+			return new JwtAuthResponse(null, null,
+					"User is already logged in from another device. Please logout first or wait for the session to expire.",
+					HttpStatus.UNAUTHORIZED, true);
+		}
+		else {
+		Optional<User> optionalUser = userRespository.findByUserIdForName(request.getUserName());
+		if (optionalUser.isPresent() && optionalUser.get().isBlocked()
+				&& LocalDateTime.now().isBefore(optionalUser.get().getAccountLockedUntil())) {
+			return new JwtAuthResponse(null, null, "Your account is blocked until "
+					+ optionalUser.get().getAccountLockedUntil() + ". Please try again later.", HttpStatus.UNAUTHORIZED,
+					true);
 		}
 
+		int failedAttempts = optionalUser != null ? optionalUser.get().getWrongPasswordAttempts() : 0;
+
+		if (authenticate(request.getUserName(), request.getPassword())) {
+
+			User user = optionalUser.orElseThrow(() -> new UsernameNotFoundException("User not found"));
+			user.setFailedLoginAttempts(0);
+			userRespository.save(user);
+
+			String token = jwtTokenHelper.generateToken(userDetails);
+			storeUserSession(request.getUserName(),token);
+			UserDto userDto = userMapper.mapUserToUserDto(user);
+
+			return new JwtAuthResponse(token, userDto, "Authentication Successful", HttpStatus.OK, false);
+		} else {
+
+			failedAttempts++;
+			if (optionalUser != null) {
+
+				optionalUser.get().setWrongPasswordAttempts(failedAttempts);
+			}
+
+			if (failedAttempts >= maxWrongPasswordAttempts) {
+				LocalDateTime lockTime = LocalDateTime.now();
+				LocalDateTime unlockTime = lockTime.plusMinutes(lockoutDurationMinutes);
+
+				User user = optionalUser.orElseThrow(() -> new UsernameNotFoundException("User not found"));
+				user.setBlocked(true);
+				user.setAccountLockedUntil(unlockTime);
+				user.setBlockTime(lockTime);
+				userRespository.save(user);
+
+				return new JwtAuthResponse(null, null, "Your account is blocked for " + lockoutDurationMinutes
+						+ " minutes due to multiple failed login attempts. Please try again after " + unlockTime + ".",
+						HttpStatus.UNAUTHORIZED, true);
+			} else {
+
+				return new JwtAuthResponse(null, null,
+						"Invalid UserName or Password. You have " + (maxWrongPasswordAttempts - failedAttempts)
+								+ " attempts remaining before your account is blocked for " + lockoutDurationMinutes
+								+ " minutes.",
+						HttpStatus.UNAUTHORIZED, true);
+			}
+		}
+		}
 	}
 
 	public boolean authenticate(String username, String password) {
 		UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(username,
 				password);
 		try {
-			this.authenticationManager.authenticate(authenticationToken);
+			authenticationManager.authenticate(authenticationToken);
 			return true;
 		} catch (BadCredentialsException e) {
 			log.info("Invalid UserName or Password", e);
 			return false;
 		}
 	}
-	
+
 	private boolean isUserLoggedIn(String userId) {
 		return userDetailsCacheService.contains(userId);
 	}
@@ -93,4 +149,5 @@ public class JwtAuthencationControllerImpl  implements JwtAuthencationController
 	private void storeUserSession(String userId, String token) {
 		userDetailsCacheService.put(userId, token);
 	}
+
 }
