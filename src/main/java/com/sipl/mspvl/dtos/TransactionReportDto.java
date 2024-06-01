@@ -1,5 +1,6 @@
 package com.sipl.mspvl.dtos;
 
+import java.io.Serializable;
 import java.util.Date;
 
 import com.opencsv.bean.CsvBindByPosition;
@@ -13,7 +14,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class TransactionReportDto {
+public class TransactionReportDto implements Serializable{
+	private static final long serialVersionUID = 1L;
 	
     @CsvBindByPosition(position = 0)
     private Integer id;

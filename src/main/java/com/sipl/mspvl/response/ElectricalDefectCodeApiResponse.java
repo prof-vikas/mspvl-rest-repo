@@ -1,5 +1,6 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class ElectricalDefectCodeApiResponse {
+public class ElectricalDefectCodeApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private ElectricalDefectCodeDto electricalDefectCodeDto;
     private List<ElectricalDefectCodeDto> electricalDefectCodeDtos;
     private HttpStatus status;

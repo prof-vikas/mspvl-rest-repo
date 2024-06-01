@@ -1,5 +1,7 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
+
 import org.springframework.http.HttpStatus;
 
 import lombok.AllArgsConstructor;
@@ -9,7 +11,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class GradingSubmitApiResponse {
+public class GradingSubmitApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private String moduleSerialNumber;
     private HttpStatus status;
     private String message;

@@ -1,5 +1,7 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -7,7 +9,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class ModuleScanResponse {
+public class ModuleScanResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private Integer transactionId;//
     private String moduleSerialNumber;//
     private String pMax;
