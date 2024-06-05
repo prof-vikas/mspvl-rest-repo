@@ -61,7 +61,6 @@ public class RateLimitInterceptor implements Filter {
 			log.info("<<start>>Enter into probe<<start>>");
 			ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
 			log.info("Probe+" + probe);
-
 			if (probe.isConsumed()) {
 				log.info("<<start>>probe.isConsumed()<<start>>");
 				filterChain.doFilter(servletRequest, servletResponse);
@@ -73,11 +72,11 @@ public class RateLimitInterceptor implements Filter {
 
 		} catch (Exception e) {
 			log.error("An error occurred while processing the request", e);
-			String errorMessage = "An error occurred while processing your request. Please try again later.";
-			RestApiResponse apiResponse = new RestApiResponse(500, errorMessage);
-			respondWithApiResponse(response, apiResponse);
+		//	String errorMessage = "An error occurred while processing your request. Please try again later.";
+			RestApiResponse apiResponse = new RestApiResponse(500, e.getMessage());
+			throw e;
+		//	respondWithApiResponse(response, apiResponse);
 		}
-
 	}
 
 	@Override

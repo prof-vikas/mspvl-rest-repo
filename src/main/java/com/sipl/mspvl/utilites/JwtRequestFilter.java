@@ -1,4 +1,4 @@
-package com.sipl.mspvl.config;
+package com.sipl.mspvl.utilites;
 
 
 
@@ -19,7 +19,6 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.sipl.mspvl.dao.service.UserDetailsCacheService;
 import com.sipl.mspvl.utilites.JwtTokenHelper;
 
 import io.jsonwebtoken.ExpiredJwtException;
@@ -69,7 +68,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 				log.info("Jwt token has expired");
 			} catch (MalformedJwtException e) {
 				log.info("invalid jwt");
-
 			}
 		} else {
 			log.info("Jwt token does not begin with Bearer");

@@ -73,8 +73,8 @@ public class ThresholdSerivce {
 		try {
 			final ThresholdParameter thresholdParameterFetchFromDb = thresholdParameterRepository
 					.findActiveThresholdValue();
-			log.debug("Thrshold value fetched is " + thresholdParameterFetchFromDb);
 			if (thresholdParameterFetchFromDb != null) {
+				log.info("Thrshold value fetched is " + thresholdParameterFetchFromDb.getId());
 				final ThresholdApiResponse thresholdApiResponse = new ThresholdApiResponse(
 						thresholdParameterMapper
 								.mapThresholdParameterToThresholdParameterDto(thresholdParameterFetchFromDb),

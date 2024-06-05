@@ -7,9 +7,9 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.sipl.mspvl.config.CacheServiceConfig;
 import com.sipl.mspvl.dao.entities.Role;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.RoleRepository;
@@ -17,6 +17,8 @@ import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.response.UserApiResponse;
+import com.sipl.mspvl.utilites.CustomPasswordEncoder;
+import com.sipl.mspvl.utilites.EncryptionDecryptionUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,11 +35,19 @@ public class UserService {
 	@Autowired
 	private RoleRepository roleRepository;
 
-	@Autowired
-	BCryptPasswordEncoder bCryptPasswordEncoder;
+//	@Autowired
+//	BCryptPasswordEncoder bCryptPasswordEncoder;
+	
 	
 	@Autowired
-	UserDetailsCacheService userDetailsCacheService;
+	EncryptionDecryptionUtil encryptionUtil;
+	
+	@Autowired
+	CustomPasswordEncoder customPasswordEncoder;
+	
+	@Autowired
+	private CacheServiceConfig cacheServiceConfig;
+	
 
 	// @Cacheable
 	public ResponseEntity<UserApiResponse> validateUser(String userId, String password) {
@@ -47,7 +57,7 @@ public class UserService {
 		if (optionalUserByUserId.isPresent()) {
 			final User userByUserId = optionalUserByUserId.get();
 //	    if (userByUserId.getPassword().equals(password)) {
-			if (bCryptPasswordEncoder.matches(password, userByUserId.getPassword())) {
+			if (customPasswordEncoder.matches(encryptionUtil.decryptMsg(password), userByUserId.getPassword())) {
 				final ResponseEntity<UserApiResponse> userApiResponseResponseEntity = new ResponseEntity<>(
 						new UserApiResponse(userMapper.mapUserToUserDto(userByUserId), null, HttpStatus.OK,
 								"User validated", false),
@@ -94,6 +104,10 @@ public class UserService {
 			final List<User> userFetchFromDb = (List<User>) userRespository.findAll();
 			log.debug("User getAll response: " + userFetchFromDb);
 			if (null != userFetchFromDb) {
+				List<UserDto> userDetailsToSend= userMapper.mapUsersToUserDtos(userFetchFromDb);
+				for(UserDto userDto:userDetailsToSend) {
+					userDto.setPassword(encryptionUtil.encryptMsg(userDto.getPassword()));
+				}
 				final UserApiResponse userApiResponse = new UserApiResponse(null,
 						userMapper.mapUsersToUserDtos(userFetchFromDb), HttpStatus.OK, "User list found", false);
 				log.info("Sending getAll response: " + userApiResponse);
@@ -132,8 +146,7 @@ public class UserService {
 				User userSavedTodb = userMapper.mapUserDtoToUser(userDto);
 				userSavedTodb.setActive(true);
 				userSavedTodb.setCreationTime(LocalDateTime.now());
-				userSavedTodb.setPassword(bCryptPasswordEncoder.encode(userDto.getPassword()));
-
+				userSavedTodb.setPassword(customPasswordEncoder.encode(userDto.getPassword()));
 				User userTobeSend = userRespository.save(userSavedTodb);
 				log.info("User Saved to Db :" + userTobeSend);
 				return new UserApiResponse(userMapper.mapUserToUserDto(userTobeSend), null, HttpStatus.CREATED,
@@ -151,13 +164,14 @@ public class UserService {
 			final List<User> userFromDb = userRespository.findByUser(userDto.getUserId());
 			if (!userFromDb.isEmpty()) {
 				User userToBeUpdated = userFromDb.get(0);
-				userToBeUpdated.setPassword(bCryptPasswordEncoder.encode(userDto.getPassword()));
+				userToBeUpdated.setPassword(encryptionUtil.encryptMsg(userDto.getPassword()));
 				userToBeUpdated.setName(userDto.getName());
 				Optional<Role> role = roleRepository.findById(Integer.parseInt(userDto.getRoleId()));
 				if (role.isPresent()) {
 					userToBeUpdated.setRole(role.get());
 				}
 				User updatedUser = userRespository.save(userToBeUpdated);
+				updatedUser.setPassword(customPasswordEncoder.encode(userDto.getPassword()));
 				return new UserApiResponse(userMapper.mapUserToUserDto(updatedUser), null, HttpStatus.CREATED,
 						"updated successfully", false);
 			} else {
@@ -181,6 +195,7 @@ public class UserService {
 				userRespository.save(userFromDb);
 				log.info("Updated User with id: " + userId + ", active set to false");
 				final UserDto userDtoToSend = userMapper.mapUserToUserDto(userFromDb);
+				userDtoToSend.setPassword(null);
 				log.info("Sending updated userIdFetchedFromDb response: " + userDtoToSend);
 				return new UserApiResponse(userDtoToSend, null, HttpStatus.OK, "UserId deleted successfully" + userId,
 						false);
@@ -196,7 +211,12 @@ public class UserService {
 	}
 
 	public UserApiResponse deleteFromCache(String userId) {
-		userDetailsCacheService.remove(userId);
-		return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user "+userId, false);
+		try {
+			cacheServiceConfig.evictKeyFromCache(userId);
+			return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user " + userId, false);
+		} catch (final Exception e) {
+			log.error("User deleteFromCache Exception: ", e);
+		}
+		return null;
 	}
 }

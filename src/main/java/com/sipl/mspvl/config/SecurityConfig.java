@@ -11,11 +11,12 @@ import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import com.sipl.mspvl.dao.service.CustomUserDetailService;
+import com.sipl.mspvl.utilites.CustomPasswordEncoder;
 import com.sipl.mspvl.utilites.JwtAuthenticationEntryPoint;
+import com.sipl.mspvl.utilites.JwtRequestFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -47,9 +48,14 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 		auth.userDetailsService(customUserDetailService);
 	}
 
+//	@Bean
+//	public BCryptPasswordEncoder passwordEncoder() {
+//		return new BCryptPasswordEncoder(10);
+//	}
+	
 	@Bean
-	public BCryptPasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder(10);
+	public CustomPasswordEncoder customPasswordEncoder() {
+		return new CustomPasswordEncoder();
 	}
 
 	@Override
