@@ -2,6 +2,8 @@ package com.sipl.mspvl.response;
 
 import org.springframework.http.HttpStatus;
 
+import com.sipl.mspvl.dtos.UserDto;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,7 +13,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class JwtAuthResponse {
 	private String token;
-	private com.sipl.mspvl.dtos.UserDto userDto;
+	private UserDto userDto;
 	private String message;
 	private HttpStatus status;
 	private boolean error;

@@ -1,6 +1,8 @@
 package com.sipl.mspvl.request;
 
 
+import java.time.LocalDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,4 +13,7 @@ import lombok.NoArgsConstructor;
 public class JwtRequest {
 	private String userName;
 	private String password;
+	private String captchaValue;
+	private String deviceName;
+	private LocalDateTime lastActivityTime;
 }
