@@ -20,34 +20,43 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 public class JwtFilter1 implements Filter {
-	
-	@Value("${jwt.token.prefix}")
-	public String tokenPrefix;
 
-	
-	@Autowired
-	private JwtTokenHelper jwtTokenHelper;
-
-	@Override
-	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-			throws IOException, ServletException {
-		HttpServletRequest req = (HttpServletRequest) request;
-		String requestToken = req.getHeader("X-API-KEY");
-	//	String requestToken = req.getHeader("Authorization");
-		log.info("Request Tocken:   " + requestToken);
-		String username = null;
-		String token = null;
-		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
-			token = requestToken.substring(6);
-			try {
-				log.info("Is token Expired ", jwtTokenHelper.isTokenExpired(token));
-				username = this.jwtTokenHelper.getUsernameFromToken(token);
-			} catch (ExpiredJwtException e) {
-				log.info("Jwt token has expired");
-				((HttpServletResponse) response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-				response.getOutputStream().write("Due to inactivity your session has been expired".getBytes());
-				return;
-			}
-		}
-	}
+	 private final JwtTokenHelper jwtTokenHelper;
+	 private final String tokenPrefix;
+    
+    @Autowired
+    public JwtFilter1(JwtTokenHelper jwtTokenHelper, @Value("${jwt.token.prefix}") String tokenPrefix) {
+        this.jwtTokenHelper = jwtTokenHelper;
+        this.tokenPrefix = tokenPrefix;
+    }
+    
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest req = (HttpServletRequest) request;
+        HttpServletResponse res = (HttpServletResponse) response;
+        String requestToken = req.getHeader("Authorization");
+        
+        log.info("JwtFilter1 - Request Token: {}", requestToken);
+        
+        String username = null;
+        String token = null;
+        log.info("tokenPrefix {} ",tokenPrefix);
+        if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
+            token = requestToken.substring(tokenPrefix.length()).trim();
+            log.info("JwtFilter1 - Extracted Token: {}", token);
+            try {
+                log.info("JwtFilter1 - Is token expired: {}", jwtTokenHelper.isTokenExpired(token));
+                username = this.jwtTokenHelper.getUsernameFromToken(token);
+            } catch (ExpiredJwtException e) {
+                log.info("JwtFilter1 - Jwt token has expired");
+                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                res.getOutputStream().write("Due to inactivity your session has been expired".getBytes());
+                return;
+            }
+        } else {
+            log.info("JwtFilter1 - Jwt token does not begin with Bearer");
+        }
+        chain.doFilter(request, response);
+    }
 }

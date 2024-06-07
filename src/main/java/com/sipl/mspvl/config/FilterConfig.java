@@ -11,22 +11,19 @@ import com.sipl.mspvl.utilites.JwtRequestFilter;
 public class FilterConfig {
 
     @Bean
-    public FilterRegistrationBean<JwtFilter1> greetingFilterRegistrationBean() {
-        FilterRegistrationBean<JwtFilter1> registrationBean = new FilterRegistrationBean<JwtFilter1>();
+    public FilterRegistrationBean<JwtFilter1> jwtFilter1RegistrationBean(JwtFilter1 jwtFilter1) {
+        FilterRegistrationBean<JwtFilter1> registrationBean = new FilterRegistrationBean<>(jwtFilter1);
         registrationBean.setName("JwtFilter1");
-        JwtFilter1 greetingFilter = new JwtFilter1();
-        registrationBean.setFilter(greetingFilter);
-        registrationBean.setOrder(1);
+        registrationBean.setOrder(1); // Ensure this is the first filter
         return registrationBean;
     }
 
     @Bean
-    public FilterRegistrationBean<JwtRequestFilter> helloFilterRegistrationBean() {
-        FilterRegistrationBean<JwtRequestFilter> registrationBean = new FilterRegistrationBean<JwtRequestFilter>();
+    public FilterRegistrationBean<JwtRequestFilter> jwtRequestFilterRegistrationBean(JwtRequestFilter jwtRequestFilter) {
+        FilterRegistrationBean<JwtRequestFilter> registrationBean = new FilterRegistrationBean<>(jwtRequestFilter);
         registrationBean.setName("JwtRequestFilter");
-        JwtRequestFilter helloFilter = new JwtRequestFilter();
-        registrationBean.setFilter(helloFilter);
-        registrationBean.setOrder(2);
+        registrationBean.setOrder(2); // Ensure this is the second filter
         return registrationBean;
     }
 }
+

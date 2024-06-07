@@ -25,71 +25,61 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
 import lombok.extern.slf4j.Slf4j;
 
-@Component
 @Slf4j
+@Component
 public class JwtRequestFilter extends OncePerRequestFilter {
 
-	@Autowired
-	private UserDetailsService userDetailsService;
+    @Autowired
+    private UserDetailsService userDetailsService;
 
-	@Autowired
-	private JwtTokenHelper jwtTokenHelper;
-	
+    @Autowired
+    private JwtTokenHelper jwtTokenHelper;
 
-	@Value("${jwt.token.prefix}")
-	public String tokenPrefix;
-	
-	@Value("${cached.tag.expiry.timeout}")
-	private Long cachedTagExpiryTimeout;
+    @Value("${jwt.token.prefix}")
+    public String tokenPrefix;
 
-	@Override
-	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-			throws ServletException, IOException {
-		// 1. get token
+    @Value("${cached.tag.expiry.timeout}")
+    private Long cachedTagExpiryTimeout;
 
-		String requestToken = request.getHeader("Authorization");
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+        String requestToken = request.getHeader("Authorization");
 
-		// Bearer 2352523sdgsg
+        log.info("JwtRequestFilter - Request Token: {}", requestToken);
 
-		log.info("Request Tocken:   "+requestToken);
+        String username = null;
+        String token = null;
 
-		String username = null;
+        if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
+            token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
+            try {
+                username = this.jwtTokenHelper.getUsernameFromToken(token);
+            } catch (IllegalArgumentException e) {
+                log.info("JwtRequestFilter - Unable to get Jwt token");
+            } catch (ExpiredJwtException e) {
+                log.info("JwtRequestFilter - Jwt token has expired");
+            } catch (MalformedJwtException e) {
+                log.info("JwtRequestFilter - Invalid jwt");
+            }
+        } else {
+            log.info("JwtRequestFilter - Jwt token does not begin with Bearer");
+        }
 
-		String token = null;
-
-		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
-			token = requestToken.substring(6);
-			try {
-				// to get username by token using method of tokenhelper class
-				username = this.jwtTokenHelper.getUsernameFromToken(token);
-			} catch (IllegalArgumentException e) {
-				log.info("Unable to get Jwt token");
-			} catch (ExpiredJwtException e) {
-				log.info("Jwt token has expired");
-			} catch (MalformedJwtException e) {
-				log.info("invalid jwt");
-			}
-		} else {
-			log.info("Jwt token does not begin with Bearer");
-		}
-
-		if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-			UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
-			if (this.jwtTokenHelper.validateToken(token, userDetails)) {
-				UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
-						userDetails, null, userDetails.getAuthorities());
-				usernamePasswordAuthenticationToken
-						.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-				SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
-
-			} else {
-				log.info("Invalid jwt token");
-			}
-
-		} else {
-			log.info("username is null or context is not null");
-		}
-		filterChain.doFilter(request, response);
-	}
+        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            if (this.jwtTokenHelper.validateToken(token, userDetails)) {
+                UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, userDetails.getAuthorities());
+                usernamePasswordAuthenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+            } else {
+                log.info("JwtRequestFilter - Invalid jwt token");
+            }
+        } else {
+            log.info("JwtRequestFilter - username is null or context is not null");
+        }
+        filterChain.doFilter(request, response);
+    }
 }
 
