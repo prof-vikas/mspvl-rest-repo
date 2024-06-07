@@ -111,7 +111,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					optionalUser.get());
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
-					validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
+					boolean isCaptchaValid=validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
+					if(isCaptchaValid) {
+						return new JwtAuthResponse(null, null, "Captchs is invalid", HttpStatus.UNAUTHORIZED, true); 
+					}
 				}
 				String token = this.jwtTokenHelper.generateToken(userDetails);
 				request.setLastActivityTime(LocalDateTime.now());
