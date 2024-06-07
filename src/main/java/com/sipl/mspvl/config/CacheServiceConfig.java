@@ -1,5 +1,10 @@
 package com.sipl.mspvl.config;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -84,4 +89,35 @@ public class CacheServiceConfig {
 	        }
 	        return null;
 	    }
-}
+	    
+	    public String fetchKeyByPattern(String pattern) {
+	    	log.info("Patteern is  {} ", pattern);
+	        Pattern regexPattern = Pattern.compile(pattern);
+	        for (String cacheName : cacheManager.getCacheNames()) {
+	            Cache cache = cacheManager.getCache(cacheName);
+	            if (cache != null) {
+	                Set<String> keys = getKeysFromCache(cache);  
+	                for (String key : keys) {
+	                	log.info("Key {} ", key);
+	                    Matcher matcher = regexPattern.matcher(key);
+	                    if (matcher.matches()) {
+	                        log.info("Key matching pattern found: {}", key);
+	                        return key;
+	                    }
+	                }
+	            }
+	        }
+	        log.info("No key matching pattern found");
+	        return null;
+	    }
+
+	    private Set<String> getKeysFromCache(Cache cache) {
+	        Object nativeCache = cache.getNativeCache();
+	        if (nativeCache instanceof ConcurrentHashMap) {
+	            return ((ConcurrentHashMap<String, Object>) nativeCache).keySet();
+	        } else {
+	            throw new UnsupportedOperationException("Cache provider not supported");
+	        }
+	    }
+}   
+	    

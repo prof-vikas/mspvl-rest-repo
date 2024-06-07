@@ -7,10 +7,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.sipl.mspvl.response.CaptchaApiResponse;
+
 @RestController
 @RequestMapping("/captcha")
 @CrossOrigin(origins = "*")
 public interface CaptchaController {
     @GetMapping("/userId")
-    ResponseEntity<String> createcaptcha(@RequestParam String userId);
+    ResponseEntity<CaptchaApiResponse> createcaptcha(@RequestParam String userId);
 }

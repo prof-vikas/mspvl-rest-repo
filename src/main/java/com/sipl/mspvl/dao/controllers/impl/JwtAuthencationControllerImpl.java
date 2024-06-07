@@ -110,13 +110,16 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
 			if (!jwtResponse.isError()) {
+				if (request.getCaptchaValue() != null) {
+					validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
+				}
 				String token = this.jwtTokenHelper.generateToken(userDetails);
 				request.setLastActivityTime(LocalDateTime.now());
 				request.setPassword(null);
 				storeUserSession(request.getUserName(),request.getUserName() , request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 				userDto.setPassword(null);
-				return new JwtAuthResponse(token, userDto, "Authentication Successful", HttpStatus.OK, false);
+				return new JwtAuthResponse(token, userDto, "Authentication 	", HttpStatus.OK, false);
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);
@@ -126,6 +129,21 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			return new JwtAuthResponse(null, null, "Exception " + e.getMessage(), HttpStatus.UNAUTHORIZED, true);
 		}
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+	}
+
+	private boolean validateCaptchaValue(String userName, String captchaValue) {
+		log.info("Starting CAPTCHA validation for user: {}", userName);
+		String pattern = userName + "_.*";
+		log.info("Generated pattern for cache lookup: {}", pattern);
+		String captchaValueFromCache = cacheServiceConfig.fetchKeyByPattern(pattern);
+		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
+		if (captchaValueFromCache == null) {
+			log.info("No CAPTCHA value found in cache for pattern: {}", pattern);
+			return false;
+		}
+		boolean isValid = captchaValueFromCache.contains(captchaValue);
+		log.info("CAPTCHA validation result for user {}: {}", userName, isValid);
+		return isValid;
 	}
 
 	private JwtAuthResponse authenticate(String username, String password, User user) throws Exception {
