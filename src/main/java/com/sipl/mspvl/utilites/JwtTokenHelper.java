@@ -19,7 +19,7 @@ public class JwtTokenHelper {
 //	private Long JWT_TOKEN_VALIDITY;
 	
 	
-	public static final long JWT_TOKEN_VALIDITY = 1 * 60;
+	public static final long JWT_TOKEN_VALIDITY = 1 * 60 * 60;
 
 	private String secret = "jwtTokenKey";
 

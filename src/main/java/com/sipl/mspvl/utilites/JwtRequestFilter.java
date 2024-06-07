@@ -10,6 +10,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,8 +19,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import com.sipl.mspvl.utilites.JwtTokenHelper;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
@@ -41,6 +41,10 @@ public class JwtRequestFilter extends OncePerRequestFilter {
     @Value("${cached.tag.expiry.timeout}")
     private Long cachedTagExpiryTimeout;
 
+    @Autowired
+    @Qualifier("handlerExceptionResolver")
+    private HandlerExceptionResolver resolver;
+    
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -59,6 +63,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 log.info("JwtRequestFilter - Unable to get Jwt token");
             } catch (ExpiredJwtException e) {
                 log.info("JwtRequestFilter - Jwt token has expired");
+                resolver.resolveException(request, response, null, e);
+                return;
             } catch (MalformedJwtException e) {
                 log.info("JwtRequestFilter - Invalid jwt");
             }
