@@ -14,7 +14,12 @@ import io.jsonwebtoken.SignatureAlgorithm;
 
 @Component
 public class JwtTokenHelper {
-	public static final long JWT_TOKEN_VALIDITY = 5 * 60 * 60;
+	
+//	@Value("${token.validity}")
+//	private Long JWT_TOKEN_VALIDITY;
+	
+	
+	public static final long JWT_TOKEN_VALIDITY = 1 * 60 * 60;
 
 	private String secret = "jwtTokenKey";
 
@@ -39,7 +44,7 @@ public class JwtTokenHelper {
 	}
 
 	// check if the token has expired
-	private Boolean isTokenExpired(String token) {
+	public Boolean isTokenExpired(String token) {
 		final Date expiration = getExpirationDateFromToken(token);
 		return expiration.before(new Date());
 	}
@@ -68,5 +73,4 @@ public class JwtTokenHelper {
 		final String username = getUsernameFromToken(token);
 		return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
 	}
-
 }
