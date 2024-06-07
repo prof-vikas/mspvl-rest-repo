@@ -82,5 +82,4 @@ public class WriterRecordRfidConfig {
 		log.info(" end secondaryDataSource()");
 		return dataSource;
 	}
-
 }
