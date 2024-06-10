@@ -214,13 +214,11 @@ public class UserService {
 
 	public UserApiResponse deleteFromCache(String userId) {
 		try {
-			//cacheServiceConfig.evictKeyFromCache(userId);
-			redisUserDetailsCacheService.removeFromBlacklist(userId);
 			redisUserDetailsCacheService.remove(userId);
 			return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user " + userId, false);
 		} catch (final Exception e) {
 			log.error("User deleteFromCache Exception: ", e);
 		}
-		return null;
+		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Session has not clear of user " + userId, true);
 	}
 }

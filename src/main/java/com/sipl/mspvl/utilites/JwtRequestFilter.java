@@ -78,7 +78,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 					log.info("cacheTimeOut {}", cachedTagExpiryTimeout);
 					if (minutesDifference >= cachedTagExpiryTimeout) {
 						log.info("Session timeout: {}", minutesDifference);
-					//	redisUserDetailsCacheService.blacklistToken(username,token);
 						throw new CustomRuntimeException(
 								"Due to inactivity your session has been expired please relogin",
 								HttpStatus.REQUEST_TIMEOUT);
@@ -95,7 +94,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 				log.info("JwtRequestFilter - Your session has been expired");
 				UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 				redisUserDetailsCacheService.remove(this.jwtTokenHelper.getUsernameFromToken(token));
-				response.setHeader("token", this.jwtTokenHelper.generateToken(userDetails));
 				resolver.resolveException(request, response, null, e);
 				return;
 			} catch (ExpiredJwtException e) {

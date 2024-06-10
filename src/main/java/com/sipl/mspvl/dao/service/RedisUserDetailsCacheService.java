@@ -1,6 +1,5 @@
 package com.sipl.mspvl.dao.service;
 
-import java.time.Duration;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,7 +20,6 @@ public class RedisUserDetailsCacheService {
     private final RedisTemplate<String, String> redisTemplateForToken;
     private final ValueOperations<String, String> valueOperations;
     
-    private static final String BLACKLIST_PREFIX = "blacklist_";
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -58,19 +56,15 @@ public class RedisUserDetailsCacheService {
     
 	public String getCaptchaValue(String userName) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
-		String pattern = userName + "_.*";
-		Pattern regexPattern = Pattern.compile(pattern);
+		String pattern = userName + "_*";
 		log.info("Generated pattern for cache lookup: {}", pattern);
 		Set<String> keys = redisTemplateForToken.keys(pattern);
 		for (String key : keys) {
 			log.info("Key {} ", key);
-			Matcher matcher = regexPattern.matcher(key);
-			if (matcher.matches()) {
 				log.info("Key matching pattern found: {}", key);
 				return key;
-			}
 		}
-		return pattern;
+		return null;
 	}
 	
 	public <T> T getObjectFromCache(String key, Class<T> clazz) {
@@ -85,30 +79,4 @@ public class RedisUserDetailsCacheService {
 		}
 		return null;
 	}
-	
-    public void blacklistUserId(String userId, String token) {
-    	redisTemplateForToken.opsForValue().set(BLACKLIST_PREFIX + userId, "true", Duration.ofMinutes(30));
-    	 valueOperations.set(BLACKLIST_PREFIX + userId, token);
-    }
-
-    public void blacklistToken(String userId, String token) {
-    	redisTemplateForToken.opsForValue().set(BLACKLIST_PREFIX + token, "true", Duration.ofMinutes(30));
-    	 valueOperations.set(BLACKLIST_PREFIX + token, userId);
-    }
-    
-    public boolean isBlacklisted(String userId, String token) {
-        return redisTemplateForToken.hasKey(BLACKLIST_PREFIX + userId);
-    }
-    
-    public boolean isBlacklistedToken(String userId, String token) {
-        return redisTemplateForToken.hasKey(BLACKLIST_PREFIX + token);
-    }
-    
-    public void removeFromBlacklist(String userID) {
-    	redisTemplateForToken.delete(BLACKLIST_PREFIX + userID);
-    }
-    
-    public void removeFromBlacklistToken(String token) {
-    	redisTemplateForToken.delete(BLACKLIST_PREFIX + token);
-    }
 }

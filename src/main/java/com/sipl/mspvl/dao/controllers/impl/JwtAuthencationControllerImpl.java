@@ -122,8 +122,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
 					boolean isCaptchaValid=validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
-					if(isCaptchaValid) {
-						return new JwtAuthResponse(null, null, "Captchs is invalid", HttpStatus.UNAUTHORIZED, true); 
+					if(!isCaptchaValid) {
+						return new JwtAuthResponse(null, null, "Captcha is invalid", HttpStatus.UNAUTHORIZED, true); 
 					}
 				}
 				String token = this.jwtTokenHelper.generateToken(userDetails);
@@ -146,11 +146,11 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
-		String pattern = userName + "_.*";
-		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(pattern);
+//		String pattern = userName + "_.*";
+		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(userName);
 		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
 		if (captchaValueFromCache == null) {
-			log.info("No CAPTCHA value found in cache for pattern: {}", pattern);
+			log.info("No CAPTCHA value found in cache for pattern: {}", userName);
 			return false;
 		}
 		boolean isValid = captchaValueFromCache.contains(captchaValue);
@@ -188,10 +188,6 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	private boolean isUserLoggedIn(String userId) {
 		return redisUserDetailsCacheService.contains(userId);
-	}
-
-	private void removeUserSession(String userId) {
-		redisUserDetailsCacheService.remove(userId);
 	}
 	
 	private void storeUserSession(String userId, String cacheName, JwtRequest request) {
