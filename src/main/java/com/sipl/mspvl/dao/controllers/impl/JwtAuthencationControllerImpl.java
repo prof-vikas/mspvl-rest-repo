@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -16,10 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.sipl.mspvl.config.CacheServiceConfig;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.UserRespository;
+import com.sipl.mspvl.dao.service.RedisUserDetailsCacheService;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
@@ -53,8 +54,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 //	@Autowired
 //	private UserDetailsCacheService userDetailsCacheService;
 	
-	@Autowired
-	private CacheServiceConfig cacheServiceConfig;
+//	@Autowired
+//	private CacheServiceConfig cacheServiceConfig;
 
 	@Value("${cached.tag.expiry.timeout}")
 	private Long cachedTagExpiryTimeout;
@@ -67,7 +68,16 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
+	
+	@Autowired
+	private RedisUserDetailsCacheService redisUserDetailsCacheService;
+	
+	@Autowired
+	private final RedisTemplate<String, Object> redisTemplateForToken;
 
+	public JwtAuthencationControllerImpl(RedisTemplate<String, Object> redisTemplate) {
+		this.redisTemplateForToken = redisTemplate;
+	}
 	
 	//TODO
 	//change method name login
@@ -137,8 +147,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
 		String pattern = userName + "_.*";
-		log.info("Generated pattern for cache lookup: {}", pattern);
-		String captchaValueFromCache = cacheServiceConfig.fetchKeyByPattern(pattern);
+		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(pattern);
 		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
 		if (captchaValueFromCache == null) {
 			log.info("No CAPTCHA value found in cache for pattern: {}", pattern);
@@ -178,28 +187,27 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private boolean isUserLoggedIn(String userId) {
-		return cacheServiceConfig.isKeyInCache(userId);
+		return redisUserDetailsCacheService.contains(userId);
 	}
 
 	private void removeUserSession(String userId) {
-		cacheServiceConfig.evictKeyFromCache(userId);
+		redisUserDetailsCacheService.remove(userId);
 	}
 	
 	private void storeUserSession(String userId, String cacheName, JwtRequest request) {
 		try {
-			cacheServiceConfig.putValueInCache(cacheName, userId, incomingMessageParser.parseObjectToJsonString(request));
+			redisUserDetailsCacheService.put( userId, incomingMessageParser.parseObjectToJsonString(request));
 		} catch (JsonProcessingException e) {
 			throw new RuntimeException("Json parser error "+e.getMessage());
 		}
 	}
 	
 	public JwtRequest getJwtRequestFromCache(String key) {
-	    return cacheServiceConfig.getValueFromCache(key, key, JwtRequest.class);
+	    return redisUserDetailsCacheService.getObjectFromCache(key, JwtRequest.class);
 	}
 
 	@Override
 	public JwtRequest getJwtRequest(String cacheKey) {
-		return cacheServiceConfig.getValueFromCache(cacheKey, cacheKey, JwtRequest.class);
-
+		return redisUserDetailsCacheService.getObjectFromCache(cacheKey, JwtRequest.class);
 	}
 }

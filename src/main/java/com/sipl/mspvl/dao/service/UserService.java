@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.sipl.mspvl.config.CacheServiceConfig;
 import com.sipl.mspvl.dao.entities.Role;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.RoleRepository;
@@ -45,8 +44,11 @@ public class UserService {
 	@Autowired
 	CustomPasswordEncoder customPasswordEncoder;
 	
+//	@Autowired
+//	private CacheServiceConfig cacheServiceConfig;
+	
 	@Autowired
-	private CacheServiceConfig cacheServiceConfig;
+	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 	
 
 	// @Cacheable
@@ -212,7 +214,9 @@ public class UserService {
 
 	public UserApiResponse deleteFromCache(String userId) {
 		try {
-			cacheServiceConfig.evictKeyFromCache(userId);
+			//cacheServiceConfig.evictKeyFromCache(userId);
+			redisUserDetailsCacheService.removeFromBlacklist(userId);
+			redisUserDetailsCacheService.remove(userId);
 			return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user " + userId, false);
 		} catch (final Exception e) {
 			log.error("User deleteFromCache Exception: ", e);

@@ -35,7 +35,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 	@Override
 	protected void configure(HttpSecurity http) throws Exception {
 		http.csrf().disable().authorizeRequests().antMatchers("/api/v1/auth/**").permitAll().antMatchers("/captcha/**")
-				.permitAll().antMatchers("/captcha/**").permitAll().anyRequest().authenticated().and().exceptionHandling()
+				.permitAll().antMatchers("/captcha/**").permitAll().
+				antMatchers("/users/deleteFromCache/**").permitAll().
+				anyRequest().authenticated().and().exceptionHandling()
 				.authenticationEntryPoint(jwtAuthenticationEntryPoint).and().sessionManagement()
 				.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
 

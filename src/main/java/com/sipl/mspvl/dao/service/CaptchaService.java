@@ -4,7 +4,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import com.sipl.mspvl.config.CacheServiceConfig;
 import com.sipl.mspvl.response.CaptchaApiResponse;
 import com.sipl.mspvl.utilites.CaptchaUtil;
 
@@ -15,8 +14,12 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class CaptchaService {
 	
+//	@Autowired
+//	private CacheServiceConfig cacheServiceConfig;
+	
 	@Autowired
-	private CacheServiceConfig cacheServiceConfig;
+	private RedisUserDetailsCacheService redisUserDetailsCacheService;
+	
 	
 	public CaptchaApiResponse generateCaptcha(String userId) {
 		log.info("Entering generateCaptcha method for userId: {}", userId);
@@ -26,7 +29,7 @@ public class CaptchaService {
 			log.info("Captcha generated with answer: {}", captcha.getAnswer());
 			String captchaAnswer = userId + "_" + captcha.getAnswer();
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
-			cacheServiceConfig.putValueInCache(captchaAnswer, captchaAnswer, null);
+			redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);
 			String encodedCaptcha = CaptchaUtil.encodeCaptcha(captcha);
 			log.info("Captcha image encoded successfully");
