@@ -69,6 +69,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {
 			   username = this.jwtTokenHelper.getUsernameFromToken(token);
+//			   if (redisUserDetailsCacheService.isBlacklistedToken(username,token)) {
+//	                log.info("JwtRequestFilter - Token is blacklisted");
+//	             //   redisUserDetailsCacheService.blacklistToken(username,token);
+//					throw new CustomRuntimeException(
+//							"Due to inactivity your session has been expired please relogin",
+//							HttpStatus.REQUEST_TIMEOUT);
+//	            }
 				JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(username, JwtRequest.class);
 				if (cachedValue != null) {
 					LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
