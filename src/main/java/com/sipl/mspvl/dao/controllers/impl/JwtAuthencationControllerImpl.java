@@ -3,8 +3,11 @@ package com.sipl.mspvl.dao.controllers.impl;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import javax.naming.AuthenticationException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -18,7 +21,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.config.CacheServiceConfig;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
+import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.repositories.DeviceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.mappers.UserMapper;
@@ -35,7 +40,6 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private JwtTokenHelper jwtTokenHelper;
-	
 
 	@Autowired
 	private UserDetailsService userDetailsService;
@@ -45,14 +49,13 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private UserRespository userRespository;
-	
-	
+
 	@Autowired
 	private UserMapper userMapper;
 
 //	@Autowired
 //	private UserDetailsCacheService userDetailsCacheService;
-	
+
 	@Autowired
 	private CacheServiceConfig cacheServiceConfig;
 
@@ -64,16 +67,18 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Value("${lockoutDurationMinutes}")
 	private Long lockoutDurationMinutes;
-	
+
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
 
-	
-	//TODO
-	//change method name login
-	//Changed object name to LoginRequest
-	//change naming convention to userID
-	//Remove userPassword
+	@Autowired
+	private DeviceRepository deviceRepository;
+
+	// TODO
+	// change method name login
+	// Changed object name to LoginRequest
+	// change naming convention to userID
+	// Remove userPassword
 	@Override
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) {
 		// Load user details from the UserDetailsService
@@ -110,19 +115,56 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
 			if (!jwtResponse.isError()) {
-				if (request.getCaptchaValue() != null) {
-					boolean isCaptchaValid=validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
-					if(isCaptchaValid) {
-						return new JwtAuthResponse(null, null, "Captchs is invalid", HttpStatus.UNAUTHORIZED, true); 
-					}
-				}
+//				if (request.getCaptchaValue() != null) {
+//					boolean isCaptchaValid = validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
+//					if (isCaptchaValid) {
+//						return new JwtAuthResponse(null, null, "Captchs is invalid", HttpStatus.UNAUTHORIZED, true);
+//					}
+//				}
 				String token = this.jwtTokenHelper.generateToken(userDetails);
 				request.setLastActivityTime(LocalDateTime.now());
 				request.setPassword(null);
-				storeUserSession(request.getUserName(),request.getUserName() , request);
+				storeUserSession(request.getUserName(), request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 				userDto.setPassword(null);
-				return new JwtAuthResponse(token, userDto, "Authentication 	", HttpStatus.OK, false);
+
+				// Handle optional Device Name for android
+
+				String deviceName = request.getDeviceName();
+				if (deviceName != null) {
+
+					Optional<DeviceMaster> existingDevice = deviceRepository.findDeviceByNameAndroid(deviceName);
+					if (existingDevice.isPresent()) {
+						DeviceMaster deviceMaster = existingDevice.get();
+
+						if (deviceMaster.getIsApproved() != null && deviceMaster.getIsApproved()) {
+							deviceMaster.setLastLoginTime(LocalDateTime.now());
+							deviceRepository.save(deviceMaster); // Save updated login time
+
+							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
+									false);
+						} else {
+							return new JwtAuthResponse(null, null, "Please get your device approved from the admin.",
+									HttpStatus.OK, false);
+						}
+					} else {
+						DeviceMaster deviceMaster = new DeviceMaster();
+						deviceMaster.setDeviceNameAndroid(deviceName);
+						deviceMaster.setIsApproved(false);
+						deviceMaster.setLastLoginTime(LocalDateTime.now());
+
+						try {
+							deviceRepository.save(deviceMaster);
+							return new JwtAuthResponse(null, null, "Please get your device approved from the admin.",
+									HttpStatus.OK, false);
+						} catch (DataIntegrityViolationException e) {
+
+							return new JwtAuthResponse(null, null, "Device name already exists.", HttpStatus.CONFLICT,
+									false);
+						}
+					}
+				}
+				return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK, false);
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);
@@ -154,8 +196,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 				password);
 		try {
 			this.authenticationManager.authenticate(authenticationToken);
-			 return new JwtAuthResponse(null, null, null,
-					HttpStatus.OK, false);
+			return new JwtAuthResponse(null, null, null, HttpStatus.OK, false);
 		} catch (BadCredentialsException e) {
 			log.error("Invalid UserName or Password", e);
 			int failedAttempts = user.getWrongPasswordAttempts() != null ? user.getWrongPasswordAttempts() + 1 : 1;
@@ -184,17 +225,18 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private void removeUserSession(String userId) {
 		cacheServiceConfig.evictKeyFromCache(userId);
 	}
-	
+
 	private void storeUserSession(String userId, String cacheName, JwtRequest request) {
 		try {
-			cacheServiceConfig.putValueInCache(cacheName, userId, incomingMessageParser.parseObjectToJsonString(request));
+			cacheServiceConfig.putValueInCache(cacheName, userId,
+					incomingMessageParser.parseObjectToJsonString(request));
 		} catch (JsonProcessingException e) {
-			throw new RuntimeException("Json parser error "+e.getMessage());
+			throw new RuntimeException("Json parser error " + e.getMessage());
 		}
 	}
-	
+
 	public JwtRequest getJwtRequestFromCache(String key) {
-	    return cacheServiceConfig.getValueFromCache(key, key, JwtRequest.class);
+		return cacheServiceConfig.getValueFromCache(key, key, JwtRequest.class);
 	}
 
 	@Override
