@@ -16,14 +16,14 @@ public class IncomingMessageParser {
 	private ObjectMapper mapper;
 
 	public String parseObjectToJsonString(Object object) throws JsonProcessingException {
-		log.info("Start parsing {} to TagRequestDto", object);
+		log.info("Start parsing {} to JwtRequest", object);
 		String parsedValue = mapper.writeValueAsString(object);
 		log.info("Successfully parsed");
 		return parsedValue;
 	}
 
 	public JwtRequest parseJsonStringToJwtRequest(String message) throws JsonProcessingException {
-		log.info("Start parsing {} to TagRequestDto", message);
+		log.info("Start parsing {} to JwtRequest", message);
 		JwtRequest dto = mapper.readValue(message, JwtRequest.class);
 		log.info("Successfully parsed");
 		return dto;

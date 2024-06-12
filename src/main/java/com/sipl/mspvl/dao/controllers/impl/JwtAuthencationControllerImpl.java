@@ -66,6 +66,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Value("${lockoutDurationMinutes}")
 	private Long lockoutDurationMinutes;
 	
+    @Value("${project.name}")
+    public String projectName;
+	
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
 	
@@ -147,7 +150,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
 //		String pattern = userName + "_.*";
-		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(userName);
+		String uniqueUserId=projectName+userName;
+		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(uniqueUserId);
 		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
 		if (captchaValueFromCache == null) {
 			log.info("No CAPTCHA value found in cache for pattern: {}", userName);
@@ -187,23 +191,21 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private boolean isUserLoggedIn(String userId) {
-		return redisUserDetailsCacheService.contains(userId);
+		String uniqueUserId=projectName+userId;
+		return redisUserDetailsCacheService.contains(uniqueUserId);
 	}
 	
 	private void storeUserSession(String userId, String cacheName, JwtRequest request) {
 		try {
-			redisUserDetailsCacheService.put( userId, incomingMessageParser.parseObjectToJsonString(request));
+			String uniqueUserId=projectName+userId;
+			redisUserDetailsCacheService.put( uniqueUserId, incomingMessageParser.parseObjectToJsonString(request));
 		} catch (JsonProcessingException e) {
 			throw new RuntimeException("Json parser error "+e.getMessage());
 		}
 	}
 	
 	public JwtRequest getJwtRequestFromCache(String key) {
-	    return redisUserDetailsCacheService.getObjectFromCache(key, JwtRequest.class);
-	}
-
-	@Override
-	public JwtRequest getJwtRequest(String cacheKey) {
-		return redisUserDetailsCacheService.getObjectFromCache(cacheKey, JwtRequest.class);
+		String uniqueUserId=projectName+key;
+	    return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }

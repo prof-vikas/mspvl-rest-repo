@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,9 @@ public class UserService {
 //	@Autowired
 //	BCryptPasswordEncoder bCryptPasswordEncoder;
 	
+	
+    @Value("${project.name}")
+    public String projectName;
 	
 	@Autowired
 	EncryptionDecryptionUtil encryptionUtil;
@@ -214,7 +218,10 @@ public class UserService {
 
 	public UserApiResponse deleteFromCache(String userId) {
 		try {
-			redisUserDetailsCacheService.remove(userId);
+			String userName=projectName+userId;
+			redisUserDetailsCacheService.remove(userName);
+			String pattern = userName + "_";
+			redisUserDetailsCacheService.remove(pattern);
 			return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user " + userId, false);
 		} catch (final Exception e) {
 			log.error("User deleteFromCache Exception: ", e);

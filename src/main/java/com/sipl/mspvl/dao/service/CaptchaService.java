@@ -1,6 +1,7 @@
 package com.sipl.mspvl.dao.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +21,9 @@ public class CaptchaService {
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 	
+    @Value("${project.name}")
+    public String projectName;
+	
 	
 	public CaptchaApiResponse generateCaptcha(String userId) {
 		log.info("Entering generateCaptcha method for userId: {}", userId);
@@ -27,7 +31,15 @@ public class CaptchaService {
 			log.info("Generating captcha for userId: {}", userId);
 			Captcha captcha = CaptchaUtil.createCaptcha(240, 70);
 			log.info("Captcha generated with answer: {}", captcha.getAnswer());
-			String captchaAnswer = userId + "_" + captcha.getAnswer();
+			String uniqueCaptchaId=projectName+userId;
+			log.info("Captcha key to search is : {}", uniqueCaptchaId);
+			if (redisUserDetailsCacheService.contains(uniqueCaptchaId)) {
+			    return new CaptchaApiResponse(null, HttpStatus.ALREADY_REPORTED,
+			        "A captcha session is already in progress with user ID " + userId +
+			        ". Please clear the current session and then login.",
+			        true);
+			}
+			String captchaAnswer = uniqueCaptchaId + "_" + captcha.getAnswer();
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
 			redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);

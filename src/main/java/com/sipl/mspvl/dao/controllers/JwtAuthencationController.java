@@ -19,5 +19,5 @@ public interface JwtAuthencationController {
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) throws Exception;
 	
 	@GetMapping("/getJwtRequest")
-	public JwtRequest getJwtRequest(@RequestParam String cacheKey);
+	public JwtRequest getJwtRequestFromCache(@RequestParam String cacheKey);
 }
