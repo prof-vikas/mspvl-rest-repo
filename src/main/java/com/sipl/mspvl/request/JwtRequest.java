@@ -16,4 +16,5 @@ public class JwtRequest {
 	private String captchaValue;
 	private String deviceName;
 	private LocalDateTime lastActivityTime;
+	private LocalDateTime cacheExpirationTime;
 }

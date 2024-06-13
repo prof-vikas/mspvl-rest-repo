@@ -1,8 +1,7 @@
 package com.sipl.mspvl.dao.service;
 
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -30,10 +29,14 @@ public class RedisUserDetailsCacheService {
     }
 
     
-    public void put(String key, String value) {
-        log.info("Putting key: {} with ttl: {} seconds", key);
-        valueOperations.set(key, value);
+    public void putWithTimeout(String key, String value, long timeoutMinutes) {
+    	redisTemplateForToken.opsForValue().set(key, value, timeoutMinutes, TimeUnit.SECONDS);
     }
+    
+    public void put(String key, String value) {
+    	redisTemplateForToken.opsForValue().set(key, value);
+    }
+
 
     
     public String get(String key) {

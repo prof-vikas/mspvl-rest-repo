@@ -23,9 +23,12 @@ public class CaptchaService {
 	
     @Value("${project.name}")
     public String projectName;
+    
+    @Value("${cached.tag.expiry.timeout}")
+    private Long cachedTagExpiryTimeout;
 	
 	
-	public CaptchaApiResponse generateCaptcha(String userId) {
+    public CaptchaApiResponse generateCaptcha(String userId) {
 		log.info("Entering generateCaptcha method for userId: {}", userId);
 		try {
 			log.info("Generating captcha for userId: {}", userId);
@@ -42,6 +45,7 @@ public class CaptchaService {
 			String captchaAnswer = uniqueCaptchaId + "_" + captcha.getAnswer();
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
 			redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
+		//	redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);
 			String encodedCaptcha = CaptchaUtil.encodeCaptcha(captcha);
 			log.info("Captcha image encoded successfully");
