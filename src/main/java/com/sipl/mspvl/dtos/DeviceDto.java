@@ -1,6 +1,8 @@
 package com.sipl.mspvl.dtos;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+
+import com.sipl.mspvl.dao.entities.User;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,6 +13,8 @@ import lombok.NoArgsConstructor;
 @Data
 public class DeviceDto {
 	private String deviceNameAndroid;
-	private LocalDateTime lastLoginTime;
+	private LocalDate approvalDate;
 	private Boolean isApproved;
+	private Boolean isActive;
+	private User user;
 }

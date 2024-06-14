@@ -30,13 +30,16 @@ public class DeviceService {
 		try {
 			Optional<DeviceMaster> deviceMaster = deviceRepository.findByDeviceName(deviceDto.getDeviceNameAndroid());
 			if (deviceMaster.isPresent()) {
-				DeviceMaster deviceDetailsFetchedFroDB=deviceMaster.get();
-				    deviceDetailsFetchedFroDB.setIsApproved(deviceDto.getIsApproved());
-					deviceRepository.save(deviceDetailsFetchedFroDB);
-					return new DeviceApiResponse(null, null, HttpStatus.OK, "Device status updated successfully!", false);
-				} else {
-					return new DeviceApiResponse(null, null, null, "Device details not  found.", true);
-				}
+				DeviceMaster deviceDetailsFetchedFroDB = deviceMaster.get();
+				deviceDetailsFetchedFroDB.setIsApproved(deviceDto.getIsApproved());
+				deviceDetailsFetchedFroDB.setApprovedBy(deviceDto.getUser().getId());
+				deviceDetailsFetchedFroDB.setIsActive(deviceDto.getIsActive());
+
+				deviceRepository.save(deviceDetailsFetchedFroDB);
+				return new DeviceApiResponse(null, null, HttpStatus.OK, "Device status updated successfully!", false);
+			} else {
+				return new DeviceApiResponse(null, null, null, "Device details not  found.", true);
+			}
 		} catch (final org.hibernate.exception.JDBCConnectionException e) {
 			log.error("Device approved JDBCConnectionException: ", e);
 		} catch (final Exception e) {
@@ -54,7 +57,7 @@ public class DeviceService {
 				final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null,
 						deviceMasterMapper.mapDeviceMastersToDeviceMasterDtos(deviceMasterList), HttpStatus.FOUND,
 						"Device list found", false);
-				log.debug("Sending Device getAllDevice response: {}" , deviceApiResponse);
+				log.debug("Sending Device getAllDevice response: {}", deviceApiResponse);
 				return deviceApiResponse;
 			} else {
 				log.info("Sending Device getAllDevice response: no records found");

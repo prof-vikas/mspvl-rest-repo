@@ -1,6 +1,7 @@
 package com.sipl.mspvl.dao.entities;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import javax.persistence.Column;
@@ -23,25 +24,24 @@ public class DeviceMaster implements Serializable {
 	private static final long serialVersionUID = -1247539295441611561L;
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Integer id;
+	private Integer device_id;
 
-	@Column(name = "device_name_android", unique = true)
-	private String deviceNameAndroid;
-
-	@Column(name = "last_Login_Time")
-	private LocalDateTime lastLoginTime;
+	@Column(name = "device_name")
+	private String deviceName;
+	
+	@Column(name = "device_name_from_android")
+	private String deviceNameFromAndroid;
 
 	@Column(name = "is_Approved")
 	private Boolean isApproved;
+
+	@Column(name = "Is_active")
+	private Boolean isActive;
+
+	@Column(name = "approved_by")
+	private int approvedBy;
 	
-
-//	@Embedded
-//	private AuditEntity auditEntity;
-
-//	public void setUser(String userId) {
-//		// TODO Auto-generated method stub
-//		
-//	}
-
+	@Embedded
+	private DeviceApprovalAudit approvalAudit;
 
 }

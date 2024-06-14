@@ -2,6 +2,8 @@ package com.sipl.mspvl.dao.controllers.impl;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.naming.AuthenticationException;
 
@@ -37,7 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class JwtAuthencationControllerImpl implements JwtAuthencationController {
-
+	static int counter = 0;
 	@Autowired
 	private JwtTokenHelper jwtTokenHelper;
 
@@ -122,7 +124,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 //					}
 //				}
 				String token = this.jwtTokenHelper.generateToken(userDetails);
-				request.setLastActivityTime(LocalDateTime.now());
+//				request.setLastActivityTime(LocalDateTime.now());
 				request.setPassword(null);
 				storeUserSession(request.getUserName(), request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
@@ -137,9 +139,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					if (existingDevice.isPresent()) {
 						DeviceMaster deviceMaster = existingDevice.get();
 
-						if (deviceMaster.getIsApproved() != null && deviceMaster.getIsApproved()) {
-							deviceMaster.setLastLoginTime(LocalDateTime.now());
-							deviceRepository.save(deviceMaster); // Save updated login time
+						if (deviceMaster.getIsApproved() != null && deviceMaster.getIsApproved()
+								&& deviceMaster.getIsActive() != null && deviceMaster.getIsActive()) {
+
+							deviceRepository.save(deviceMaster); 
 
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
 									false);
@@ -148,13 +151,15 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 									HttpStatus.OK, false);
 						}
 					} else {
+
+						String deviceNameForBackend = generateUniqueDeviceName(deviceName);
 						DeviceMaster deviceMaster = new DeviceMaster();
-						deviceMaster.setDeviceNameAndroid(deviceName);
+						deviceMaster.setDeviceNameFromAndroid(deviceName);
+						deviceMaster.setDeviceName(deviceNameForBackend);
 						deviceMaster.setIsApproved(false);
-						deviceMaster.setLastLoginTime(LocalDateTime.now());
 
 						try {
-							deviceRepository.save(deviceMaster);
+							deviceRepository.save(deviceMaster);							
 							return new JwtAuthResponse(null, null, "Please get your device approved from the admin.",
 									HttpStatus.OK, false);
 						} catch (DataIntegrityViolationException e) {
@@ -174,6 +179,17 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			return new JwtAuthResponse(null, null, "Exception " + e.getMessage(), HttpStatus.UNAUTHORIZED, true);
 		}
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+	}
+
+	private String generateUniqueDeviceName(String baseDeviceName) {
+
+		String deviceNameForBackend = "MSPVL_Device";
+		if (counter > 0) {
+			deviceNameForBackend += "-" + counter;
+		}
+		counter++;
+		return deviceNameForBackend;
+
 	}
 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
