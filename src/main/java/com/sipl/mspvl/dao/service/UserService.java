@@ -19,6 +19,7 @@ import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.response.UserApiResponse;
 import com.sipl.mspvl.utilites.CustomPasswordEncoder;
 import com.sipl.mspvl.utilites.EncryptionDecryptionUtil;
+import com.sipl.mspvl.utilites.RedisUserDetailsCacheService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -218,16 +219,16 @@ public class UserService {
 	}
 
 	public UserApiResponse deleteFromCache(String userId) {
-		try {
-			log.info("Session key to delete is : {}", projectName+userId);
-			redisUserDetailsCacheService.remove(projectName+userId);
-			String pattern = projectName+userId + "_";
-			log.info("Captcha session key to delete is : {}", pattern);
-			redisUserDetailsCacheService.remove(pattern);
-			return new UserApiResponse(null, null, HttpStatus.OK, "Session has clear of user " + userId, false);
-		} catch (final Exception e) {
-			log.error("User deleteFromCache Exception: ", e);
-		}
-		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Session has not clear of user " + userId, true);
-	}
+        try {
+            log.info("Session key to delete is: {}", projectName + userId);
+            redisUserDetailsCacheService.remove(projectName + userId);
+            String pattern = projectName + userId + "_";
+            log.info("Captcha session key to delete is: {}", pattern);
+            redisUserDetailsCacheService.removeCaptcha(pattern);
+            return new UserApiResponse(null, null, HttpStatus.OK, "Session has been cleared for user " + userId, false);
+        } catch (final Exception e) {
+            log.error("User deleteFromCache Exception: ", e);
+            return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Session has not been cleared for user " + userId, true);
+        }
+    }
 }

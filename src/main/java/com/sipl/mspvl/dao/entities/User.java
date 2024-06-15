@@ -64,10 +64,5 @@ public class User implements Serializable {
 	@Column(name = "unblock_Time")
 	private LocalDateTime unblockTime;
 
-	@Column(name = "last_Login_Time")
-	private LocalDateTime lastLoginTime;
-
-	@Column(name = "last_Logout_Time")
-	private LocalDateTime lastLogoutTime;
-
+	
 }

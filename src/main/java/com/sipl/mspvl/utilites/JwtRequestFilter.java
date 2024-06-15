@@ -1,7 +1,5 @@
 package com.sipl.mspvl.utilites;
 
-
-
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -24,10 +22,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
-import com.sipl.msel.utilites.IncomingMessageParser;
-import com.sipl.msel.utilites.JwtRequestFilter;
-import com.sipl.msel.utilites.JwtTokenHelper;
-import com.sipl.mspvl.dao.service.RedisUserDetailsCacheService;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.request.JwtRequest;
 
@@ -39,31 +33,34 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private UserDetailsService userDetailsService;
+	@Autowired
+	private UserDetailsService userDetailsService;
 
-    @Autowired
-    private JwtTokenHelper jwtTokenHelper;
+	@Autowired
+	private JwtTokenHelper jwtTokenHelper;
 
-    @Value("${jwt.token.prefix}")
-    public String tokenPrefix;
-    
-    @Value("${project.name}")
-    public String projectName;
+	@Value("${jwt.token.prefix}")
+	public String tokenPrefix;
 
-    @Value("${session.timeout}")
-    private Long cachedTagExpiryTimeout;
+	@Value("${project.name}")
+	public String projectName;
 
-    @Autowired
-    @Qualifier("handlerExceptionResolver")
-    private HandlerExceptionResolver resolver;
-    
-    @Autowired
-    private IncomingMessageParser incomingMessageParser;
-    
+	@Value("${session.timeout}")
+	private long sessionTimeOut;
+
+	@Value("${session-validity}")
+	private long sessionValidity;
+
+	@Autowired
+	@Qualifier("handlerExceptionResolver")
+	private HandlerExceptionResolver resolver;
+
+	@Autowired
+	private IncomingMessageParser incomingMessageParser;
+
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-    
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
@@ -84,8 +81,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 					LocalDateTime currentTime = LocalDateTime.now();
 					long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
 					log.info("time difference {}", minutesDifference);
-					log.info("cacheTimeOut {}", cachedTagExpiryTimeout);
-					if (minutesDifference >= cachedTagExpiryTimeout) {
+					log.info("cacheTimeOut {}", sessionTimeOut);
+					if (minutesDifference >= sessionTimeOut) {
 						log.info("Session timeout: {}", minutesDifference);
 						throw new CustomRuntimeException(
 								"Due to inactivity your session has been expired please relogin",
@@ -95,10 +92,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 						String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
 						log.info("UserData is {}", userData);
 						// Update the cache with a new timeout
-						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, cachedTagExpiryTimeout);
-//						redisUserDetailsCacheService.putWithTimeout(uniqueUserId + "_", userData,
-//								cachedTagExpiryTimeout);
-						redisUserDetailsCacheService.put(uniqueUserId, userData);
+						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
+						// redisUserDetailsCacheService.put(uniqueUserId, userData);
 					}
 				}
 			} catch (IllegalArgumentException e) {
@@ -133,36 +128,31 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 		filterChain.doFilter(request, response);
 	}
-	
-	
-	   private void handleExpiredSession(HttpServletRequest request, HttpServletResponse response, String username, String token, String uniqueUserId, CustomRuntimeException e) {
-	        log.info("JwtRequestFilter - Your session has expired", e);
-	        try {
-	            UserDetails userDetails = userDetailsService.loadUserByUsername(this.jwtTokenHelper.getUsernameFromToken(token));
-	        } catch (Exception ex) {
-	            log.error("Error generating new token", ex);
-	        }
-	        redisUserDetailsCacheService.remove(uniqueUserId);
-	        redisUserDetailsCacheService.remove(uniqueUserId + "_");
-	        resolver.resolveException(request, response, null, e);
-	    }
 
-	    private void handleExpiredJwtToken(HttpServletRequest request, HttpServletResponse response, String token, String uniqueUserId, ExpiredJwtException e) {
-	        log.info("JwtRequestFilter - Jwt token has expired", e);
-	        UserDetails userDetails = null;
-	        try {
-	            userDetails = userDetailsService.loadUserByUsername(this.jwtTokenHelper.getUsernameFromToken(token));
-	            response.setHeader("Renew Token", this.jwtTokenHelper.generateToken(userDetails));
-	        } catch (Exception ex) {
-	            log.error("Error generating new token", ex);
-	        }
-	        if (userDetails != null) {
-	            log.info("Token to delete {} ", projectName + userDetails.getUsername());
-	            redisUserDetailsCacheService.remove(projectName + userDetails.getUsername());
-	        }
-	        log.info("Captcha Token to delete {} ", uniqueUserId);
-	        redisUserDetailsCacheService.remove(uniqueUserId + "_");
-	        resolver.resolveException(request, response, null, e);
-	    }
+	private void handleExpiredSession(HttpServletRequest request, HttpServletResponse response, String username,
+			String token, String uniqueUserId, CustomRuntimeException e) {
+		log.info("JwtRequestFilter - Your session has expired", e);
+		redisUserDetailsCacheService.remove(uniqueUserId);
+		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+		resolver.resolveException(request, response, null, e);
+	}
+
+	private void handleExpiredJwtToken(HttpServletRequest request, HttpServletResponse response, String token,
+			String uniqueUserId, ExpiredJwtException e) {
+		log.info("JwtRequestFilter - Jwt token has expired", e);
+		UserDetails userDetails = null;
+		try {
+			userDetails = userDetailsService.loadUserByUsername(this.jwtTokenHelper.getUsernameFromToken(token));
+			response.setHeader("Renew Token", this.jwtTokenHelper.generateToken(userDetails));
+		} catch (Exception ex) {
+			log.error("Error generating new token", ex);
+		}
+		if (userDetails != null) {
+			log.info("Token to delete {} ", projectName + userDetails.getUsername());
+			redisUserDetailsCacheService.remove(projectName + userDetails.getUsername());
+		}
+		log.info("Captcha Token to delete {} ", uniqueUserId);
+		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+		resolver.resolveException(request, response, null, e);
+	}
 }
-

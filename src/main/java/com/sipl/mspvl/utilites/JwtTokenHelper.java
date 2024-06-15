@@ -14,11 +14,7 @@ import io.jsonwebtoken.SignatureAlgorithm;
 
 @Component
 public class JwtTokenHelper {
-	
-//	@Value("${token.validity}")
-//	private Long JWT_TOKEN_VALIDITY;
-	
-	
+
 	public static final long JWT_TOKEN_VALIDITY = 10 * 60 * 60;
 
 	private String secret = "jwtTokenKey";

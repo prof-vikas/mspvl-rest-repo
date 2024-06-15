@@ -28,15 +28,13 @@ public class SwaggerConfig {
 	@Bean(name = "newApiName")
 	public Docket api() {
 
-		return new Docket(DocumentationType.SWAGGER_2).groupName("com.sipl.msel").select()
+		return new Docket(DocumentationType.SWAGGER_2).groupName("com.sipl.mspvl").select()
 				.apis(RequestHandlerSelectors.any()).paths(Predicates.not(PathSelectors.regex("/error"))).build()
 				.apiInfo(metadata()).useDefaultResponseMessages(false)
 				.securitySchemes(Collections.singletonList(apiKey()))
-				.securityContexts(Collections.singletonList(securityContext()))
-				.genericModelSubstitutes(Optional.class);
+				.securityContexts(Collections.singletonList(securityContext())).genericModelSubstitutes(Optional.class);
 
 	}
-
 
 	private ApiInfo metadata() {
 		return new ApiInfoBuilder().title("JSON Web Token Authentication API").description(
@@ -60,3 +58,4 @@ public class SwaggerConfig {
 		return Collections.singletonList(new SecurityReference("Authorization", authorizationScopes));
 	}
 }
+

@@ -19,4 +19,5 @@ public class CaptchaControllerImpl implements CaptchaController {
 	public ResponseEntity<CaptchaApiResponse> createcaptcha(String userId) {
 		return new ResponseEntity<>(captchaService.generateCaptcha(userId), HttpStatus.OK);
 	}
+
 }

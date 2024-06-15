@@ -11,11 +11,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class CaptchaApiResponse implements Serializable{
+public class CaptchaApiResponse implements Serializable {
 	private static final long serialVersionUID = 1L;
-    private String captchaImage;
-    private HttpStatus status;
-    private String message;
-    private boolean error;
+	private String captchaImage;
+	private HttpStatus status;
+	private String message;
+	private boolean error;
 
 }

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.sipl.mspvl.response.CaptchaApiResponse;
 import com.sipl.mspvl.utilites.CaptchaUtil;
+import com.sipl.mspvl.utilites.RedisUserDetailsCacheService;
 
 import cn.apiclub.captcha.Captcha;
 import lombok.extern.slf4j.Slf4j;
@@ -14,38 +15,35 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Slf4j
 public class CaptchaService {
-	
-//	@Autowired
-//	private CacheServiceConfig cacheServiceConfig;
-	
+
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-	
-    @Value("${project.name}")
-    public String projectName;
-    
-    @Value("${cached.tag.expiry.timeout}")
-    private Long cachedTagExpiryTimeout;
-	
-	
-    public CaptchaApiResponse generateCaptcha(String userId) {
+
+	@Value("${project.name}")
+	public String projectName;
+
+	@Value("${cached.tag.expiry.timeout}")
+	private long cachedTagExpiryTimeout;
+
+	public CaptchaApiResponse generateCaptcha(String userId) {
 		log.info("Entering generateCaptcha method for userId: {}", userId);
 		try {
 			log.info("Generating captcha for userId: {}", userId);
 			Captcha captcha = CaptchaUtil.createCaptcha(240, 70);
 			log.info("Captcha generated with answer: {}", captcha.getAnswer());
-			String uniqueCaptchaId=projectName+userId;
+			String uniqueCaptchaId = projectName + userId;
 			log.info("Captcha key to search is : {}", uniqueCaptchaId);
-			if (redisUserDetailsCacheService.contains(uniqueCaptchaId)) {
-			    return new CaptchaApiResponse(null, HttpStatus.ALREADY_REPORTED,
-			        "A captcha session is already in progress with user ID " + userId +
-			        ". Please clear the current session and then login.",
-			        true);
+			if (redisUserDetailsCacheService.contains(uniqueCaptchaId + "_")) {
+				return new CaptchaApiResponse(null, HttpStatus.ALREADY_REPORTED,
+						"A captcha session is already in progress with user ID " + userId
+								+ ". Please clear the current session and then login.",
+						true);
 			}
 			String captchaAnswer = uniqueCaptchaId + "_" + captcha.getAnswer();
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
-			redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
-		//	redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
+			// redisUserDetailsCacheService.putWithTimeout(captchaAnswer,captchaAnswer,
+			// cachedTagExpiryTimeout );
+			redisUserDetailsCacheService.put(captchaAnswer, captchaAnswer);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);
 			String encodedCaptcha = CaptchaUtil.encodeCaptcha(captcha);
 			log.info("Captcha image encoded successfully");

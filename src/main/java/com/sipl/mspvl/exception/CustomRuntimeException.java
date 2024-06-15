@@ -14,6 +14,7 @@ public class CustomRuntimeException extends RuntimeException {
     public HttpStatus getHttpStatus() {
         return httpStatus;
     }
+
 }
 
 

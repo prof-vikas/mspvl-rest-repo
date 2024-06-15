@@ -15,48 +15,47 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class RedisCacheConfig {
 
-    @Value("${spring.redis.host}")
-    private String redisHost;
+	@Value("${spring.redis.host}")
+	private String redisHost;
 
-    @Value("${spring.redis.port}")
-    private int redisPort;
+	@Value("${spring.redis.port}")
+	private int redisPort;
 
-    @Value("${spring.redis.password}")
-    private String redisPassword;
+	@Value("${spring.redis.password}")
+	private String redisPassword;
 
-    @Value("${spring.redis.auth.enabled}")
-    private boolean redisAuthEnabled;
+	@Value("${spring.redis.auth.enabled}")
+	private boolean redisAuthEnabled;
 
-    @Bean
-    public JedisConnectionFactory jedisConnectionFactory() {
-        log.info("Creating JedisConnectionFactory instance for redis cache");
-        RedisStandaloneConfiguration redisConfiguration = new RedisStandaloneConfiguration(redisHost, redisPort);
-        if (redisAuthEnabled) {
-            redisConfiguration.setPassword(redisPassword);
-        }
-        log.info("Created JedisConnectionFactory instance");
-        return new JedisConnectionFactory(redisConfiguration);
-    }
+	@Bean
+	public JedisConnectionFactory jedisConnectionFactory() {
+		log.info("Creating JedisConnectionFactory instance for redis cache");
+		RedisStandaloneConfiguration redisConfiguration = new RedisStandaloneConfiguration(redisHost, redisPort);
+		if (redisAuthEnabled) {
+			redisConfiguration.setPassword(redisPassword);
+		}
+		log.info("Created JedisConnectionFactory instance");
+		return new JedisConnectionFactory(redisConfiguration);
+	}
 
-    @Bean
-    public RedisTemplate<String, String> redisTemplateForToken(JedisConnectionFactory jedisConnectionFactory) {
-        log.info("Creating instance of RedisTemplate<String, String> redis cache template");
-        RedisTemplate<String, String> template = new RedisTemplate<>();
-        template.setConnectionFactory(jedisConnectionFactory);
-        template.setDefaultSerializer(new StringRedisSerializer());
-        log.info("Created instance of RedisTemplate for Location<String, String>");
-        return template;
-    }
-    
-    @Bean
-    @Primary
-    public RedisTemplate<String, Object> redisTemplate() {
-        log.info("Creating instance of RedisTemplate<String, Object> redis cache template");
-        RedisTemplate<String, Object> template = new RedisTemplate<>();
-        template.setConnectionFactory(jedisConnectionFactory());
-        template.setDefaultSerializer(new StringRedisSerializer());
-        log.info("Created instance of RedisTemplate<String, Object>");
-        return template;
-    }
+	@Bean
+	public RedisTemplate<String, String> redisTemplateForToken(JedisConnectionFactory jedisConnectionFactory) {
+		log.info("Creating instance of RedisTemplate<String, String> redis cache template");
+		RedisTemplate<String, String> template = new RedisTemplate<>();
+		template.setConnectionFactory(jedisConnectionFactory);
+		template.setDefaultSerializer(new StringRedisSerializer());
+		log.info("Created instance of RedisTemplate for Location<String, String>");
+		return template;
+	}
+
+	@Bean
+	@Primary
+	public RedisTemplate<String, Object> redisTemplate() {
+		log.info("Creating instance of RedisTemplate<String, Object> redis cache template");
+		RedisTemplate<String, Object> template = new RedisTemplate<>();
+		template.setConnectionFactory(jedisConnectionFactory());
+		template.setDefaultSerializer(new StringRedisSerializer());
+		log.info("Created instance of RedisTemplate<String, Object>");
+		return template;
+	}
 }
-

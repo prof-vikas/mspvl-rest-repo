@@ -13,4 +13,5 @@ public class UserDto implements Serializable{
     private String password;
     private String roleId;
     private String roleName;
+
 }

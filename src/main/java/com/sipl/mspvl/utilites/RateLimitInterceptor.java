@@ -72,10 +72,11 @@ public class RateLimitInterceptor implements Filter {
 
 		} catch (Exception e) {
 			log.error("An error occurred while processing the request", e);
-		//	String errorMessage = "An error occurred while processing your request. Please try again later.";
+			// String errorMessage = "An error occurred while processing your request.
+			// Please try again later.";
 			RestApiResponse apiResponse = new RestApiResponse(500, e.getMessage());
 			throw e;
-		//	respondWithApiResponse(response, apiResponse);
+			// respondWithApiResponse(response, apiResponse);
 		}
 	}
 

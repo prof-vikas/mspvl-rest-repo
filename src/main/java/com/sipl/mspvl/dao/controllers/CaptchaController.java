@@ -13,6 +13,7 @@ import com.sipl.mspvl.response.CaptchaApiResponse;
 @RequestMapping("/captcha")
 @CrossOrigin(origins = "*")
 public interface CaptchaController {
-    @GetMapping("/userId")
-    ResponseEntity<CaptchaApiResponse> createcaptcha(@RequestParam String userId);
+	 @GetMapping("/userId")
+	    ResponseEntity<CaptchaApiResponse> createcaptcha(@RequestParam String userId);
+
 }
