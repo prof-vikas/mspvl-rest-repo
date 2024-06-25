@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -17,8 +18,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
+import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.repositories.DeviceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
+import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
@@ -66,6 +70,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 
+	@Autowired
+	private DeviceRepository deviceRepository;
+
 	// TODO
 	// change method name login
 	// Changed object name to LoginRequest
@@ -102,9 +109,62 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
 				updateRequestSession(request);
+//				storeUserSession(request.getUserName(), request);
+
+				UserDto userDto = userMapper.mapUserToUserDto(user);
+
+				// Handle optional Device Name for android
+
+				String deviceName = request.getDeviceNameFromAndroid();
+				if (deviceName != null) {
+					log.info("deviceName" + deviceName);
+					Optional<DeviceMaster> existingDevice = deviceRepository.findDeviceByNameAndroid(deviceName);
+					log.info(" existingDevice" + existingDevice);
+					if (existingDevice.isPresent()) {
+						DeviceMaster deviceMaster = existingDevice.get();
+						log.info("deviceMaster " + deviceMaster);
+						if (deviceMaster.getIsApproved() != null && deviceMaster.getIsApproved()
+								&& deviceMaster.getIsActive() != null && deviceMaster.getIsActive()) {
+
+							deviceRepository.save(deviceMaster);
+
+							storeUserSession(request.getUserName(), request);
+							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
+									false);
+						} else {
+							return new JwtAuthResponse(null, null,
+									"Please get your " + deviceMaster.getDeviceName() + " approved from the admin.",
+									HttpStatus.OK, true);
+						}
+					} else {
+
+						DeviceMaster deviceMaster = new DeviceMaster();
+						deviceMaster.setDeviceNameFromAndroid(deviceName);
+						deviceMaster.setIsApproved(false);
+						deviceMaster.setIsActive(false);
+
+						try {
+							deviceRepository.save(deviceMaster);
+
+							DeviceMaster save = deviceRepository.save(deviceMaster);
+							save.setDeviceName(projectName + "Device_" + save.getDeviceId());
+							DeviceMaster saveDeviceId = deviceRepository.save(save);
+
+							return new JwtAuthResponse(null, null, "Please get your device "
+									+ saveDeviceId.getDeviceName() + " approved from the admin.", HttpStatus.OK, true);
+						} catch (DataIntegrityViolationException e) {
+
+							return new JwtAuthResponse(null, null, "Your Device id should be unique.",
+									HttpStatus.CONFLICT, true);
+						}
+					}
+				}
+
 				storeUserSession(request.getUserName(), request);
+
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
+
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);
@@ -220,4 +280,3 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }
-

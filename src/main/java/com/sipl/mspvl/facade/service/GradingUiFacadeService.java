@@ -407,7 +407,7 @@ public class GradingUiFacadeService {
 		SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
 		factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
 		factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
-		RestTemplate restTemplate = new RestTemplate();
+	//	RestTemplate restTemplate = new RestTemplate();
 		restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
 		String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
 		log.info(sapCallingURL);

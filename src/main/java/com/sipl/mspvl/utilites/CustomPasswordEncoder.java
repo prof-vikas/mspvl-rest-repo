@@ -2,12 +2,14 @@ package com.sipl.mspvl.utilites;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
+@Component
 public class CustomPasswordEncoder implements PasswordEncoder {
-	
+
 	@Autowired
 	private EncryptionDecryptionUtil encryptionDecryptionUtil;
 
@@ -24,5 +26,5 @@ public class CustomPasswordEncoder implements PasswordEncoder {
 		log.info("New encode password is ->{}", newEncodedPassword);
 		return newEncodedPassword.equals(encodedPassword);
 	}
-
 }
+

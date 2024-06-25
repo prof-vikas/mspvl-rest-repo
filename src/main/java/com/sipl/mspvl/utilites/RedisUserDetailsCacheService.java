@@ -16,40 +16,47 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class RedisUserDetailsCacheService {
 
-	private final RedisTemplate<String, String> redisTemplateForToken;
-	private final ValueOperations<String, String> valueOperations;
+    private final RedisTemplate<String, String> redisTemplateForToken;
+    private final ValueOperations<String, String> valueOperations;
+    
 
-	@Autowired
-	private ObjectMapper objectMapper;
+    @Autowired
+    private ObjectMapper objectMapper;
+    
+    public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken) {
+        this.redisTemplateForToken = redisTemplateForToken;
+        this.valueOperations = redisTemplateForToken.opsForValue();
+    }
 
-	public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken) {
-		this.redisTemplateForToken = redisTemplateForToken;
-		this.valueOperations = redisTemplateForToken.opsForValue();
-	}
+    
+    public void putWithTimeout(String key, String value, long timeoutMinutes) {
+    	redisTemplateForToken.opsForValue().set(key, value, timeoutMinutes, TimeUnit.SECONDS);
+    }
+    
+    public void put(String key, String value) {
+    	redisTemplateForToken.opsForValue().set(key, value);
+    }
 
-	public void putWithTimeout(String key, String value, long timeoutMinutes) {
-		redisTemplateForToken.opsForValue().set(key, value, timeoutMinutes, TimeUnit.SECONDS);
-	}
 
-	public void put(String key, String value) {
-		redisTemplateForToken.opsForValue().set(key, value);
-	}
+    
+    public String get(String key) {
+        log.info("Getting value for key: {}", key);
+        return valueOperations.get(key);
+    }
 
-	public String get(String key) {
-		log.info("Getting value for key: {}", key);
-		return valueOperations.get(key);
-	}
+    
+    public void remove(String key) {
+        log.info("Removing key: {}", key);
+        redisTemplateForToken.delete(key);
+    }
 
-	public void remove(String key) {
-		log.info("Removing key: {}", key);
-		redisTemplateForToken.delete(key);
-	}
-
-	public boolean contains(String key) {
-		log.info("Checking if key: {} exists", key);
-		return redisTemplateForToken.hasKey(key);
-	}
-
+    
+    public boolean contains(String key) {
+        log.info("Checking if key: {} exists", key);
+        return redisTemplateForToken.hasKey(key);
+    }
+    
+    
 	public String getCaptchaValue(String userName) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
 		String pattern = userName + "_*";
@@ -57,12 +64,12 @@ public class RedisUserDetailsCacheService {
 		Set<String> keys = redisTemplateForToken.keys(pattern);
 		for (String key : keys) {
 			log.info("Key {} ", key);
-			log.info("Key matching pattern found: {}", key);
-			return key;
+				log.info("Key matching pattern found: {}", key);
+				return key;
 		}
 		return null;
 	}
-
+	
 	public <T> T getObjectFromCache(String key, Class<T> clazz) {
 		log.info("Getting value for key: {} and converting to object of type: {}", key, clazz.getSimpleName());
 		String jsonString = valueOperations.get(key);
@@ -75,7 +82,7 @@ public class RedisUserDetailsCacheService {
 		}
 		return null;
 	}
-
+	
 	public void removeCaptcha(String pattern) {
 		log.info("Removing keys with pattern: {}", pattern);
 		Set<String> keys = redisTemplateForToken.keys(pattern + "*");
@@ -85,3 +92,4 @@ public class RedisUserDetailsCacheService {
 		}
 	}
 }
+

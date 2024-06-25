@@ -14,7 +14,7 @@ public class JwtRequest {
 	private String userName;
 	private String password;
 	private String captchaValue;
-	private String deviceName;
+	private String deviceNameFromAndroid;
 	private LocalDateTime lastActivityTime;
 	private LocalDateTime cacheExpirationTime;
 }

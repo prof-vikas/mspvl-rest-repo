@@ -6,6 +6,9 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -25,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
-//@CacheConfig(cacheNames = "user")
+@CacheConfig(cacheNames = "user")
 public class UserService {
 	@Autowired
 	private UserRespository userRespository;
@@ -47,9 +50,9 @@ public class UserService {
 
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-	
-    @Value("${project.name}")
-    public String projectName;
+
+	@Value("${project.name}")
+	public String projectName;
 
 	// @Cacheable
 	public ResponseEntity<UserApiResponse> validateUser(String userId, String password) {
@@ -78,7 +81,7 @@ public class UserService {
 				new UserApiResponse(null, null, HttpStatus.UNAUTHORIZED, "UserId Doesn't Exists", true), HttpStatus.OK);
 	}
 
-//	@Cacheable
+	@Cacheable(value = "MSPVLgetByIdUser")
 	public UserApiResponse getById(Integer id) {
 		log.info("In User getById method ID: " + id);
 		try {
@@ -100,15 +103,14 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	// @Cacheable
-
+	@Cacheable(value = "MSPVLgetAllUser")
 	public UserApiResponse getAll() {
 		try {
 			log.info("User getAll endpoint");
 			final List<User> userFetchFromDb = (List<User>) userRespository.findAll();
 			log.debug("User getAll response: " + userFetchFromDb);
 			if (!userFetchFromDb.isEmpty()) {
-				for(User userDetais:userFetchFromDb) {
+				for (User userDetais : userFetchFromDb) {
 					userDetais.setPassword(encryptionUtil.decryptMsg(userDetais.getPassword()));
 				}
 				final UserApiResponse userApiResponse = new UserApiResponse(null,
@@ -126,8 +128,7 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-//	@CacheEvict(allEntries = true)
-
+	@CacheEvict(value = "MSPVLaddUser",allEntries = true)
 	public UserApiResponse add(UserDto userDto) {
 		try {
 			log.info("In User AddEndpointCalled : " + userDto);
@@ -163,7 +164,7 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	// @CacheEvict(allEntries = true)
+	@CacheEvict(value = "MSPVLupdateUser", allEntries = true)
 	public UserApiResponse update(UserDto userDto) {
 		try {
 			final List<User> userFromDb = userRespository.findByUser(userDto.getUserId());
@@ -191,6 +192,7 @@ public class UserService {
 		}
 	}
 
+	 @CacheEvict(value = "userMSPVLdeleteById",allEntries = true)
 	public UserApiResponse deleteById(Integer userId) {
 		log.info("In User deleteById method ID: " + userId);
 		try {
@@ -204,7 +206,7 @@ public class UserService {
 				final UserDto userDtoToSend = userMapper.mapUserToUserDto(userFromDb);
 				userDtoToSend.setPassword(null);
 				log.info("Sending updated userIdFetchedFromDb response: " + userDtoToSend);
-				
+
 				return new UserApiResponse(userDtoToSend, null, HttpStatus.OK, "UserId deleted successfully" + userId,
 						false);
 			} else {
@@ -219,16 +221,17 @@ public class UserService {
 	}
 
 	public UserApiResponse deleteFromCache(String userId) {
-        try {
-            log.info("Session key to delete is: {}", projectName + userId);
-            redisUserDetailsCacheService.remove(projectName + userId);
-            String pattern = projectName + userId + "_";
-            log.info("Captcha session key to delete is: {}", pattern);
-            redisUserDetailsCacheService.removeCaptcha(pattern);
-            return new UserApiResponse(null, null, HttpStatus.OK, "Session has been cleared for user " + userId, false);
-        } catch (final Exception e) {
-            log.error("User deleteFromCache Exception: ", e);
-            return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Session has not been cleared for user " + userId, true);
-        }
-    }
+		try {
+			log.info("Session key to delete is: {}", projectName + userId);
+			redisUserDetailsCacheService.remove(projectName + userId);
+			String pattern = projectName + userId + "_";
+			log.info("Captcha session key to delete is: {}", pattern);
+			redisUserDetailsCacheService.removeCaptcha(pattern);
+			return new UserApiResponse(null, null, HttpStatus.OK, "Session has been cleared for user " + userId, false);
+		} catch (final Exception e) {
+			log.error("User deleteFromCache Exception: ", e);
+			return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR,
+					"Session has not been cleared for user " + userId, true);
+		}
+	}
 }

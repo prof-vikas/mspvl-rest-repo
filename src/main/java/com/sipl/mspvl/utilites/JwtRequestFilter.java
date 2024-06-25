@@ -1,5 +1,6 @@
 package com.sipl.mspvl.utilites;
 
+
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -33,34 +34,34 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
 
-	@Autowired
-	private UserDetailsService userDetailsService;
+    @Autowired
+    private UserDetailsService userDetailsService;
 
-	@Autowired
-	private JwtTokenHelper jwtTokenHelper;
+    @Autowired
+    private JwtTokenHelper jwtTokenHelper;
 
-	@Value("${jwt.token.prefix}")
-	public String tokenPrefix;
-
-	@Value("${project.name}")
-	public String projectName;
+    @Value("${jwt.token.prefix}")
+    public String tokenPrefix;
+    
+    @Value("${project.name}")
+    public String projectName;
 
 	@Value("${session.timeout}")
 	private long sessionTimeOut;
-
+	
 	@Value("${session-validity}")
 	private long sessionValidity;
 
-	@Autowired
-	@Qualifier("handlerExceptionResolver")
-	private HandlerExceptionResolver resolver;
-
-	@Autowired
-	private IncomingMessageParser incomingMessageParser;
-
+    @Autowired
+    @Qualifier("handlerExceptionResolver")
+    private HandlerExceptionResolver resolver;
+    
+    @Autowired
+    private IncomingMessageParser incomingMessageParser;
+    
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-
+    
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
@@ -92,8 +93,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 						String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
 						log.info("UserData is {}", userData);
 						// Update the cache with a new timeout
-						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
-						// redisUserDetailsCacheService.put(uniqueUserId, userData);
+					    redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
+					//	redisUserDetailsCacheService.put(uniqueUserId, userData);
 					}
 				}
 			} catch (IllegalArgumentException e) {
@@ -128,31 +129,30 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 		filterChain.doFilter(request, response);
 	}
+	
+	
+	   private void handleExpiredSession(HttpServletRequest request, HttpServletResponse response, String username, String token, String uniqueUserId, CustomRuntimeException e) {
+	        log.info("JwtRequestFilter - Your session has expired", e);
+	        redisUserDetailsCacheService.remove(uniqueUserId);
+	        redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+	        resolver.resolveException(request, response, null, e);
+	    }
 
-	private void handleExpiredSession(HttpServletRequest request, HttpServletResponse response, String username,
-			String token, String uniqueUserId, CustomRuntimeException e) {
-		log.info("JwtRequestFilter - Your session has expired", e);
-		redisUserDetailsCacheService.remove(uniqueUserId);
-		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
-		resolver.resolveException(request, response, null, e);
-	}
-
-	private void handleExpiredJwtToken(HttpServletRequest request, HttpServletResponse response, String token,
-			String uniqueUserId, ExpiredJwtException e) {
-		log.info("JwtRequestFilter - Jwt token has expired", e);
-		UserDetails userDetails = null;
-		try {
-			userDetails = userDetailsService.loadUserByUsername(this.jwtTokenHelper.getUsernameFromToken(token));
-			response.setHeader("Renew Token", this.jwtTokenHelper.generateToken(userDetails));
-		} catch (Exception ex) {
-			log.error("Error generating new token", ex);
-		}
-		if (userDetails != null) {
-			log.info("Token to delete {} ", projectName + userDetails.getUsername());
-			redisUserDetailsCacheService.remove(projectName + userDetails.getUsername());
-		}
-		log.info("Captcha Token to delete {} ", uniqueUserId);
-		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
-		resolver.resolveException(request, response, null, e);
-	}
+	    private void handleExpiredJwtToken(HttpServletRequest request, HttpServletResponse response, String token, String uniqueUserId, ExpiredJwtException e) {
+	        log.info("JwtRequestFilter - Jwt token has expired", e);
+	        UserDetails userDetails = null;
+	        try {
+	            userDetails = userDetailsService.loadUserByUsername(this.jwtTokenHelper.getUsernameFromToken(token));
+	            response.setHeader("Renew Token", this.jwtTokenHelper.generateToken(userDetails));
+	        } catch (Exception ex) {
+	            log.error("Error generating new token", ex);
+	        }
+	        if (userDetails != null) {
+	            log.info("Token to delete {} ", projectName + userDetails.getUsername());
+	            redisUserDetailsCacheService.remove(projectName + userDetails.getUsername());
+	        }
+	        log.info("Captcha Token to delete {} ", uniqueUserId);
+	        redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+	        resolver.resolveException(request, response, null, e);
+	    }
 }
