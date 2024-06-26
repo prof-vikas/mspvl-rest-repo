@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sipl.msel.utilites.RedisUserDetailsCacheService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -81,5 +82,14 @@ public class RedisUserDetailsCacheService {
 			}
 		}
 		return null;
+	}
+	
+	public void removeCaptcha(String pattern) {
+		log.info("Removing keys with pattern: {}", pattern);
+		Set<String> keys = redisTemplateForToken.keys(pattern + "*");
+		for (String key : keys) {
+			redisTemplateForToken.delete(key);
+			log.info("Removed key: {}", key);
+		}
 	}
 }

@@ -5,7 +5,6 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -21,7 +20,7 @@ import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dao.service.RedisUserDetailsCacheService;
-import com.sipl.mspvl.dtos.UserDto;
+import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
 import com.sipl.mspvl.response.JwtAuthResponse;
@@ -37,7 +36,6 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Autowired
 	private JwtTokenHelper jwtTokenHelper;
 	
-
 	@Autowired
 	private UserDetailsService userDetailsService;
 
@@ -47,18 +45,12 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Autowired
 	private UserRespository userRespository;
 	
-	
 	@Autowired
 	private UserMapper userMapper;
 
-//	@Autowired
-//	private UserDetailsCacheService userDetailsCacheService;
-	
-//	@Autowired
-//	private CacheServiceConfig cacheServiceConfig;
-
 	@Value("${session.timeout}")
-	private Long cachedTagExpiryTimeout;
+	private long cachedTagExpiryTimeout;
+	
 
 	@Value("${maxWrongPasswordAttempts}")
 	private Long maxWrongPasswordAttempts;
@@ -75,13 +67,6 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 	
-	@Autowired
-	private final RedisTemplate<String, Object> redisTemplateForToken;
-
-	public JwtAuthencationControllerImpl(RedisTemplate<String, Object> redisTemplate) {
-		this.redisTemplateForToken = redisTemplate;
-	}
-	
 	//TODO
 	//change method name login
 	//Changed object name to LoginRequest
@@ -92,7 +77,6 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		// Load user details from the UserDetailsService
 		try {
 			UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
-			JwtRequest jwtRequest = getJwtRequestFromCache(userDetails.getUsername());
 			if (isUserLoggedIn(userDetails.getUsername())) {
 				return new JwtAuthResponse(null, null,
 						"User is already logged in from another device. Please logout first or wait for the session to expire.",
@@ -104,42 +88,24 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 				return new JwtAuthResponse(null, null, "Invalid UserName or Password..", HttpStatus.UNAUTHORIZED, true);
 			}
 			User user = optionalUser.get();
-			// Check if the user is blocked and if the lockout duration has passed
-			if (Boolean.TRUE.equals(user.getIsBlocked()) && user.getAccountLockedUntil() != null
-					&& LocalDateTime.now().isBefore(user.getAccountLockedUntil())) {
+			if (isUserBlocked(user)) {
 				return new JwtAuthResponse(null, null,
 						"Your account is blocked until " + user.getAccountLockedUntil() + ". Please try again later.",
 						HttpStatus.UNAUTHORIZED, true);
-			} else if (Boolean.TRUE.equals(user.getIsBlocked()) && user.getAccountLockedUntil() != null
-					&& LocalDateTime.now().isAfter(user.getAccountLockedUntil())) {
-				// Unblock the user if the lockout duration has passed
-				user.setIsBlocked(false);
-				user.setWrongPasswordAttempts(0); // Reset failed login attempts
-				user.setAccountLockedUntil(null);
-				user.setBlockTime(null);
-				userRespository.save(user);
 			}
-			// Authenticate the user
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
-					boolean isCaptchaValid=validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
-					if(!isCaptchaValid) {
-						return new JwtAuthResponse(null, null, "Captcha is invalid", HttpStatus.UNAUTHORIZED, true); 
+					if (!isCaptchaValid(request)) {
+						return new JwtAuthResponse(null, null, "Captcha is invalid", HttpStatus.UNAUTHORIZED, true);
 					}
 				}
-				String uniqueUserId=projectName+request.getUserName();
-		        log.info("Captcha Token to delete {} ", uniqueUserId);
-		        redisUserDetailsCacheService.remove(uniqueUserId + "_");
-				String token = this.jwtTokenHelper.generateToken(userDetails);
-				request.setLastActivityTime(LocalDateTime.now());
-				request.setCacheExpirationTime(LocalDateTime.now());
-				request.setPassword(null);
-				storeUserSession(request.getUserName(),request.getUserName() , request);
-				UserDto userDto = userMapper.mapUserToUserDto(user);
-				userDto.setPassword(null);
-				return new JwtAuthResponse(token, userDto, "Authentication 	", HttpStatus.OK, false);
+				String token = jwtTokenHelper.generateToken(userDetails);
+				updateRequestSession(request);
+				storeUserSession(request.getUserName(), request);
+				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
+						HttpStatus.OK, false);
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);
@@ -151,10 +117,50 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
 	}
 
+	private void updateRequestSession(JwtRequest request) {
+		request.setLastActivityTime(LocalDateTime.now());
+		request.setCacheExpirationTime(LocalDateTime.now());
+		request.setPassword(null);
+	}
+
+	private boolean isUserBlocked(User user) {
+		if (Boolean.TRUE.equals(user.getIsBlocked()) && user.getAccountLockedUntil() != null
+				&& LocalDateTime.now().isBefore(user.getAccountLockedUntil())) {
+			return true;
+		}
+		if (Boolean.TRUE.equals(user.getIsBlocked()) && user.getAccountLockedUntil() != null
+				&& LocalDateTime.now().isAfter(user.getAccountLockedUntil())) {
+			unblockUser(user);
+		}
+		return false;
+	}
+
+	private boolean isCaptchaValid(JwtRequest request) {
+		if (request.getCaptchaValue() != null) {
+			boolean isCaptchaValid = validateCaptchaValue(request.getUserName(), request.getCaptchaValue());
+			String uniqueUserId = projectName + request.getUserName();
+			redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+			if (!isCaptchaValid) {
+				return false;
+			} else {
+				return true;
+			}
+		}
+		throw new CustomRuntimeException("Captcha details not found ", HttpStatus.NOT_FOUND);
+	}
+
+	private void unblockUser(User user) {
+		user.setIsBlocked(false);
+		user.setWrongPasswordAttempts(0);
+		user.setAccountLockedUntil(null);
+		user.setBlockTime(null);
+		userRespository.save(user);
+	}
+
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
 //		String pattern = userName + "_.*";
-		String uniqueUserId=projectName+userName;
+		String uniqueUserId = projectName + userName;
 		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(uniqueUserId);
 		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
 		if (captchaValueFromCache == null) {
@@ -171,8 +177,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 				password);
 		try {
 			this.authenticationManager.authenticate(authenticationToken);
-			 return new JwtAuthResponse(null, null, null,
-					HttpStatus.OK, false);
+			return new JwtAuthResponse(null, null, null, HttpStatus.OK, false);
 		} catch (BadCredentialsException e) {
 			log.error("Invalid UserName or Password", e);
 			int failedAttempts = user.getWrongPasswordAttempts() != null ? user.getWrongPasswordAttempts() + 1 : 1;
@@ -195,22 +200,24 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private boolean isUserLoggedIn(String userId) {
-		String uniqueUserId=projectName+userId;
+		String uniqueUserId = projectName + userId;
 		return redisUserDetailsCacheService.contains(uniqueUserId);
 	}
-	
-	private void storeUserSession(String userId, String cacheName, JwtRequest request) {
+
+	private void storeUserSession(String userId, JwtRequest request) {
 		try {
-			String uniqueUserId=projectName+userId;
-			redisUserDetailsCacheService.putWithTimeout( uniqueUserId, incomingMessageParser.parseObjectToJsonString(request), cachedTagExpiryTimeout);
-		//	redisUserDetailsCacheService.put(uniqueUserId, incomingMessageParser.parseObjectToJsonString(request));
+			String uniqueUserId = projectName + userId;
+			// redisUserDetailsCacheService.putWithTimeout(uniqueUserId,
+			// incomingMessageParser.parseObjectToJsonString(request),
+			// cachedTagExpiryTimeout);
+			redisUserDetailsCacheService.put(uniqueUserId, incomingMessageParser.parseObjectToJsonString(request));
 		} catch (JsonProcessingException e) {
-			throw new RuntimeException("Json parser error "+e.getMessage());
+			throw new RuntimeException("Json parser error " + e.getMessage());
 		}
 	}
-	
+
 	public JwtRequest getJwtRequestFromCache(String key) {
-		String uniqueUserId=projectName+key;
-	    return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
+		String uniqueUserId = projectName + key;
+		return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }

@@ -1,7 +1,5 @@
 package com.sipl.mspvl.utilites;
 
-
-
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -24,9 +22,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
-import com.sipl.msel.utilites.IncomingMessageParser;
-import com.sipl.msel.utilites.JwtRequestFilter;
-import com.sipl.msel.utilites.JwtTokenHelper;
 import com.sipl.mspvl.dao.service.RedisUserDetailsCacheService;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.request.JwtRequest;
@@ -98,7 +93,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, cachedTagExpiryTimeout);
 //						redisUserDetailsCacheService.putWithTimeout(uniqueUserId + "_", userData,
 //								cachedTagExpiryTimeout);
-						redisUserDetailsCacheService.put(uniqueUserId, userData);
+					//	redisUserDetailsCacheService.put(uniqueUserId, userData);
 					}
 				}
 			} catch (IllegalArgumentException e) {

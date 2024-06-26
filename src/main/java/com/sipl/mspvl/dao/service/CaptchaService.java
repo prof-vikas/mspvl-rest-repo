@@ -11,6 +11,7 @@ import com.sipl.mspvl.utilites.CaptchaUtil;
 import cn.apiclub.captcha.Captcha;
 import lombok.extern.slf4j.Slf4j;
 
+
 @Service
 @Slf4j
 public class CaptchaService {
@@ -25,7 +26,7 @@ public class CaptchaService {
     public String projectName;
     
     @Value("${cached.tag.expiry.timeout}")
-    private Long cachedTagExpiryTimeout;
+    private long cachedTagExpiryTimeout;
 	
 	
     public CaptchaApiResponse generateCaptcha(String userId) {
@@ -36,7 +37,7 @@ public class CaptchaService {
 			log.info("Captcha generated with answer: {}", captcha.getAnswer());
 			String uniqueCaptchaId=projectName+userId;
 			log.info("Captcha key to search is : {}", uniqueCaptchaId);
-			if (redisUserDetailsCacheService.contains(uniqueCaptchaId)) {
+			if (redisUserDetailsCacheService.contains(uniqueCaptchaId+"_")) {
 			    return new CaptchaApiResponse(null, HttpStatus.ALREADY_REPORTED,
 			        "A captcha session is already in progress with user ID " + userId +
 			        ". Please clear the current session and then login.",
@@ -44,8 +45,8 @@ public class CaptchaService {
 			}
 			String captchaAnswer = uniqueCaptchaId + "_" + captcha.getAnswer();
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
+		//	redisUserDetailsCacheService.putWithTimeout(captchaAnswer,captchaAnswer, cachedTagExpiryTimeout );
 			redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
-		//	redisUserDetailsCacheService.put(captchaAnswer,captchaAnswer);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);
 			String encodedCaptcha = CaptchaUtil.encodeCaptcha(captcha);
 			log.info("Captcha image encoded successfully");
