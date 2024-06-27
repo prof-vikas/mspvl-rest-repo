@@ -81,7 +81,7 @@ public class UserService {
 				new UserApiResponse(null, null, HttpStatus.UNAUTHORIZED, "UserId Doesn't Exists", true), HttpStatus.OK);
 	}
 
-	@Cacheable(value = "MSPVLgetByIdUser")
+	@Cacheable(value = "MSPVLUSER")
 	public UserApiResponse getById(Integer id) {
 		log.info("In User getById method ID: " + id);
 		try {
@@ -103,7 +103,7 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	@Cacheable(value = "MSPVLgetAllUser")
+	@Cacheable(value = "MSPVLUSER")
 	public UserApiResponse getAll() {
 		try {
 			log.info("User getAll endpoint");
@@ -128,7 +128,7 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	@CacheEvict(value = "MSPVLaddUser",allEntries = true)
+	@CacheEvict(value = "MSPVLUSER",allEntries = true)
 	public UserApiResponse add(UserDto userDto) {
 		try {
 			log.info("In User AddEndpointCalled : " + userDto);
@@ -164,7 +164,7 @@ public class UserService {
 		return new UserApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	@CacheEvict(value = "MSPVLupdateUser", allEntries = true)
+	@CacheEvict(value = "MSPVLUSER", allEntries = true)
 	public UserApiResponse update(UserDto userDto) {
 		try {
 			final List<User> userFromDb = userRespository.findByUser(userDto.getUserId());
@@ -192,7 +192,7 @@ public class UserService {
 		}
 	}
 
-	 @CacheEvict(value = "userMSPVLdeleteById",allEntries = true)
+	 @CacheEvict(value = "MSPVLUSER",allEntries = true)
 	public UserApiResponse deleteById(Integer userId) {
 		log.info("In User deleteById method ID: " + userId);
 		try {

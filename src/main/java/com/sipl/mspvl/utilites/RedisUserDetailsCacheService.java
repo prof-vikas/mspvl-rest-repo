@@ -87,8 +87,9 @@ public class RedisUserDetailsCacheService {
 		log.info("Removing keys with pattern: {}", pattern);
 		Set<String> keys = redisTemplateForToken.keys(pattern + "*");
 		for (String key : keys) {
-			redisTemplateForToken.delete(key);
 			log.info("Removed key: {}", key);
+			boolean isCaptchadeleted = redisTemplateForToken.delete(key);
+			log.info("Is Captcha deleted {} ", isCaptchadeleted);
 		}
 	}
 }

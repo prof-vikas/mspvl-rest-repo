@@ -108,9 +108,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-				updateRequestSession(request);
+			    updateRequestSession(request);
 //				storeUserSession(request.getUserName(), request);
-
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
 				// Handle optional Device Name for android
@@ -137,34 +136,26 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 									HttpStatus.OK, true);
 						}
 					} else {
-
 						DeviceMaster deviceMaster = new DeviceMaster();
 						deviceMaster.setDeviceNameFromAndroid(deviceName);
 						deviceMaster.setIsApproved(false);
 						deviceMaster.setIsActive(false);
-
 						try {
 							deviceRepository.save(deviceMaster);
-
 							DeviceMaster save = deviceRepository.save(deviceMaster);
 							save.setDeviceName(projectName + "Device_" + save.getDeviceId());
 							DeviceMaster saveDeviceId = deviceRepository.save(save);
-
 							return new JwtAuthResponse(null, null, "Please get your device "
 									+ saveDeviceId.getDeviceName() + " approved from the admin.", HttpStatus.OK, true);
 						} catch (DataIntegrityViolationException e) {
-
 							return new JwtAuthResponse(null, null, "Your Device id should be unique.",
 									HttpStatus.CONFLICT, true);
 						}
 					}
 				}
-
 				storeUserSession(request.getUserName(), request);
-
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
-
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);

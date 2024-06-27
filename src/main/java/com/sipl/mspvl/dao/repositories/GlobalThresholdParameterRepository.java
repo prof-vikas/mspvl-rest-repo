@@ -13,7 +13,7 @@ public interface GlobalThresholdParameterRepository extends CrudRepository<Globa
 	@Query("select t from GlobalThresholdParameterMaster t where t.isActive=1 and t.key=?1")
 	GlobalThresholdParameterMaster findActiveGlobalThresholdValueBasedOnKey(String key);
 	
-	@Cacheable(value = "GlobalThresholdParameter")
+	@Cacheable(value = "GlobalThresholdParameterMSPVL")
 	@Query("select t from GlobalThresholdParameterMaster t where t.isActive=1")
 	List<GlobalThresholdParameterMaster> findAllActiveGlobalThresholdValue();
 	

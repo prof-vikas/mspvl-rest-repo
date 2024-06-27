@@ -22,7 +22,7 @@ public class CaptchaService {
 	@Value("${project.name}")
 	public String projectName;
 
-	@Value("${cached.tag.expiry.timeout}")
+	@Value("${session-validity}")
 	private long cachedTagExpiryTimeout;
 
 	public CaptchaApiResponse generateCaptcha(String userId) {
@@ -32,7 +32,9 @@ public class CaptchaService {
 			Captcha captcha = CaptchaUtil.createCaptcha(240, 70);
 			log.info("Captcha generated with answer: {}", captcha.getAnswer());
 			String uniqueCaptchaId = projectName + userId;
-			log.info("Captcha key to search is : {}", uniqueCaptchaId);
+			String pattern = uniqueCaptchaId + "_";
+			log.info("Captcha session key to delete is: {}", pattern);
+			redisUserDetailsCacheService.removeCaptcha(pattern);
 			if (redisUserDetailsCacheService.contains(uniqueCaptchaId + "_")) {
 				return new CaptchaApiResponse(null, HttpStatus.ALREADY_REPORTED,
 						"A captcha session is already in progress with user ID " + userId
@@ -43,7 +45,7 @@ public class CaptchaService {
 			log.info("Generated captchaAnswer key for caching: {}", captchaAnswer);
 			// redisUserDetailsCacheService.putWithTimeout(captchaAnswer,captchaAnswer,
 			// cachedTagExpiryTimeout );
-			redisUserDetailsCacheService.put(captchaAnswer, captchaAnswer);
+			redisUserDetailsCacheService.putWithTimeout(captchaAnswer, captchaAnswer, cachedTagExpiryTimeout);
 			log.info("Captcha answer stored in cache with key: {}", captchaAnswer);
 			String encodedCaptcha = CaptchaUtil.encodeCaptcha(captcha);
 			log.info("Captcha image encoded successfully");
