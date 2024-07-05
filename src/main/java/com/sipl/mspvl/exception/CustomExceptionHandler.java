@@ -30,5 +30,13 @@ public class CustomExceptionHandler {
 		return apiReponse;
 	}
 
+
+	@ExceptionHandler(value = { UserBlockedException.class })
+	public ResponseEntity<ApiResponse> UserBlockedException(UserBlockedException ex, WebRequest request) {
+		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
+				new ApiResponse("You are blocked, please contact the admin or try logging in after some time.", HttpStatus.REQUEST_TIMEOUT, true),
+				HttpStatus.OK);
+		return apiReponse;
+	}
 }
 

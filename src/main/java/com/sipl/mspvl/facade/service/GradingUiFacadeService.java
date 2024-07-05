@@ -188,17 +188,17 @@ public class GradingUiFacadeService {
 					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = this.storedProcedureService
 							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
 									sunSimulator.getServerName());
-					log.debug("Response from SP: " + sunSimulatorModuleTransaction);
+					log.info("Response from SP: " + sunSimulatorModuleTransaction);
 					if (null != sunSimulatorModuleTransaction) {
 						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
 						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
 						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
-						log.debug(
+						log.info(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
 					}
 				} else {
 					listOfOfflineSunSimulators.add(sunSimulator.getName());
-					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
+					log.info("Sun Simulator: " + sunSimulator.getName() + " is offline");
 				}
 				// continue;
 			} catch (SunSimualtorOfflineException ssoe) {
@@ -215,7 +215,7 @@ public class GradingUiFacadeService {
 		Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
 				.stream().max((transaction1, transaction2) -> transaction1.getCreationTime()
 						.compareTo(transaction2.getCreationTime()));
-		log.debug("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
+		log.info("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
 		return latestSunSimualtorTransaction;
 	}
 

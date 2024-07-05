@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +25,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.sipl.mspvl.exception.CustomRuntimeException;
+import com.sipl.mspvl.exception.UserBlockedException;
 import com.sipl.mspvl.request.JwtRequest;
 
 import io.jsonwebtoken.ExpiredJwtException;
@@ -61,7 +63,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
     
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-    
+
+	private final RedisTemplate<String, String> redisTemplateForToken;
+
+	public JwtRequestFilter(RedisTemplate<String, String> redisTemplateForToken) {
+		this.redisTemplateForToken = redisTemplateForToken;
+	}
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
@@ -75,6 +83,15 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 			try {
 				username = this.jwtTokenHelper.getUsernameFromToken(token);
 				uniqueUserId = projectName + username;
+
+				if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
+					response.setStatus(HttpStatus.FORBIDDEN.value());
+					redisTemplateForToken.delete("Blocked_" + uniqueUserId);
+					throw new UserBlockedException(
+							"You are blocked, please contact the admin or try logging in after some time.",
+							HttpStatus.REQUEST_TIMEOUT);
+				}
+
 				JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
 						JwtRequest.class);
 				if (cachedValue != null) {
@@ -102,7 +119,10 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 			} catch (CustomRuntimeException e) {
 				handleExpiredSession(request, response, username, token, uniqueUserId, e);
 				return;
-			} catch (ExpiredJwtException e) {
+			} catch (UserBlockedException e) {
+				handleBlockedUser(request, response, username, token, uniqueUserId, e);
+				return;
+			}catch (ExpiredJwtException e) {
 				handleExpiredJwtToken(request, response, token, uniqueUserId, e);
 				return;
 			} catch (MalformedJwtException e) {
@@ -130,7 +150,16 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		filterChain.doFilter(request, response);
 	}
 	
-	
+
+	private void handleBlockedUser(HttpServletRequest request, HttpServletResponse response, String username,
+			String token, String uniqueUserId, UserBlockedException e) {
+		log.info("JwtRequestFilter - Your session has expired", e);
+		redisTemplateForToken.delete("Blocked_" + uniqueUserId);
+		redisUserDetailsCacheService.remove(uniqueUserId);
+		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+		resolver.resolveException(request, response, null, e);
+	}
+
 	   private void handleExpiredSession(HttpServletRequest request, HttpServletResponse response, String username, String token, String uniqueUserId, CustomRuntimeException e) {
 	        log.info("JwtRequestFilter - Your session has expired", e);
 	        redisUserDetailsCacheService.remove(uniqueUserId);
