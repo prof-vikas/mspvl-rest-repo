@@ -78,6 +78,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
+		
+		String requestURI = request.getRequestURI();
+	    if (requestURI.equals("/api/v1/auth/login")) {
+	        filterChain.doFilter(request, response);
+	        return;
+	    }
+		
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {
@@ -86,7 +93,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 				if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
 					response.setStatus(HttpStatus.FORBIDDEN.value());
-					redisTemplateForToken.delete("Blocked_" + uniqueUserId);
+//					redisTemplateForToken.delete("Blocked_" + uniqueUserId);
 					throw new UserBlockedException(
 							"You are blocked, please contact the admin or try logging in after some time.",
 							HttpStatus.REQUEST_TIMEOUT);
@@ -153,7 +160,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 	private void handleBlockedUser(HttpServletRequest request, HttpServletResponse response, String username,
 			String token, String uniqueUserId, UserBlockedException e) {
-		log.info("JwtRequestFilter - Your session has expired", e);
+		log.info("JwtRequestFilter - User has been block", e);
 		redisTemplateForToken.delete("Blocked_" + uniqueUserId);
 		redisUserDetailsCacheService.remove(uniqueUserId);
 		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
