@@ -1,6 +1,7 @@
 package com.sipl.mspvl.dao.controllers.impl;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +49,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private UserRespository userRespository;
+
+	@Value("${session.timeout}")
+	private long sessionTimeOut;
 
 	@Autowired
 	private UserMapper userMapper;
@@ -101,6 +105,13 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			}
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
+
+			if (user.getRole().getId() == 2 && Boolean.FALSE.equals(request.getIsHht())) {
+				return new JwtAuthResponse(null, null,
+						"User with this role cannot access the web URL. Please use the HHT device.",
+						HttpStatus.UNAUTHORIZED, true);
+			}
+
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
 					if (!isCaptchaValid(request)) {
@@ -108,7 +119,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-			    updateRequestSession(request);
+				updateRequestSession(request);
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -128,6 +139,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							deviceRepository.save(deviceMaster);
 
 							storeUserSession(request.getUserName(), request);
+							userDto.setDeviceName(deviceMaster.getDeviceName());
+							userDto.setPassword(null);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
 									false);
 						} else {
@@ -168,9 +181,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private void updateRequestSession(JwtRequest request) {
-		request.setLastActivityTime(LocalDateTime.now());
-		request.setCacheExpirationTime(LocalDateTime.now());
-		request.setPassword(null);
+		LocalDateTime now = LocalDateTime.now();
+		request.setLastActivityTime(now);
+		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
+		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
 	}
 
 	private boolean isUserBlocked(User user) {

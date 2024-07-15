@@ -17,4 +17,5 @@ public class JwtRequest {
 	private String deviceNameFromAndroid;
 	private LocalDateTime lastActivityTime;
 	private LocalDateTime cacheExpirationTime;
+	private Boolean isHht;
 }
