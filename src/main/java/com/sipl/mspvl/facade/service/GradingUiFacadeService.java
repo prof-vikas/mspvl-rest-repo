@@ -291,10 +291,21 @@ public class GradingUiFacadeService {
 		log.debug("Transaction saved to DB: " + savedTransaction);
 		final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
 				.mapTransactionToModuleScanResponse(savedTransaction);
+		String originalClassLabel = latestSunSimulatorModuleTransaction.getClassLabel();
+		String trimmedClassLabel = getPowerBin(originalClassLabel);
+		moduleScanResponse.setPowerBin(trimmedClassLabel);
 		moduleScanResponse.setSunSimulatorName(latestSunSimulatorModuleTransaction.getSunSimulatorName());
 		log.debug("Sending moduleScanResponse: " + moduleScanResponse);
 		log.info("<<end>>validateAndSaveModuleTransaction<<end>>");
 		return moduleScanResponse;
+	}
+
+	// Power Bin
+	private String getPowerBin(String input) {
+		if (input == null || input.isEmpty()) {
+			return input;
+		}
+		return input.length() > 4 ? input.substring(0, 4) : input;
 	}
 
 	private void saveFailedRFIDTransaction(ModuleScanRequest moduleScanRequest, String rejectionRemark) {
@@ -576,6 +587,9 @@ public class GradingUiFacadeService {
 				log.debug("Transaction to send " + transactionToBeMapped);
 				TransactionDto transactionToBeSend = transactionMapper.toTransactionDto(transactionToBeMapped);
 				transactionToBeSend.setLineName(transactionToBeMapped.getSunSimulator().getModuleLine().getName());
+				String powerBin = transactionToBeSend.getClassLabel();
+				powerBin = getPowerBin(powerBin);
+				transactionToBeSend.setPowerBin(powerBin);
 				LocalDateTime endTime = LocalDateTime.now();
 				long diff = ChronoUnit.SECONDS.between(startTime, endTime);
 				log.info(diff + " s :<<end>>getLatestTransactionBasedOnBarcodeNo<<end>>");
