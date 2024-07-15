@@ -2,12 +2,11 @@ package com.sipl.mspvl.exception;
 
 import org.springframework.http.HttpStatus;
 
-public class SelfBlockException  extends RuntimeException {
-
+public class CustomRuntimeException extends RuntimeException {
 	private static final long serialVersionUID = 578117990894202655L;
 	private HttpStatus httpStatus;
 
-    public SelfBlockException(String message, HttpStatus httpStatus) {
+    public CustomRuntimeException(String message, HttpStatus httpStatus) {
         super(message);
         this.httpStatus = httpStatus;
     }
@@ -15,5 +14,7 @@ public class SelfBlockException  extends RuntimeException {
     public HttpStatus getHttpStatus() {
         return httpStatus;
     }
+
 }
+
 
