@@ -1,5 +1,7 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
+
 import org.springframework.http.HttpStatus;
 
 import lombok.AllArgsConstructor;
@@ -9,7 +11,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class ContactApiResponse {
+public class ContactApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private String contact;
     private HttpStatus status;
     private String message;

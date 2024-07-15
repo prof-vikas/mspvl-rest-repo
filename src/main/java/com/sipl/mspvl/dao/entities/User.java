@@ -45,4 +45,24 @@ public class User implements Serializable {
 	public User(int id) {
 		this.id = id;
 	}
+	
+	@Column(name = "failed_Login_Attempts")
+	private Integer failedLoginAttempts;
+
+	@Column(name = "account_Locked_Until")
+	private LocalDateTime accountLockedUntil;
+
+	@Column(name = "wrong_Password_Attempts")
+	private Integer wrongPasswordAttempts;
+
+	@Column(name = "isBlocked")
+	private Boolean isBlocked;
+
+	@Column(name = "block_Time")
+	private LocalDateTime blockTime;
+
+	@Column(name = "unblock_Time")
+	private LocalDateTime unblockTime;
+
+	
 }

@@ -44,4 +44,10 @@ public class UserControllerImpl implements UserController {
     public ResponseEntity<UserApiResponse> deleteById(Integer userId) {
 	return new ResponseEntity<>(userService.deleteById(userId), HttpStatus.OK);
     }
+
+	@Override
+	public ResponseEntity<UserApiResponse> deleteFromCache(String userId) {
+		// TODO Auto-generated method stub
+		return new ResponseEntity<>(userService.deleteFromCache(userId), HttpStatus.OK);
+    }
 }
