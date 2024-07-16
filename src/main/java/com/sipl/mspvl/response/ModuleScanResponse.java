@@ -28,4 +28,5 @@ public class ModuleScanResponse {
     private String moduleEfficiency;
     private String classLabel;
     private String irradiance;
+    private String powerBin;
 }
