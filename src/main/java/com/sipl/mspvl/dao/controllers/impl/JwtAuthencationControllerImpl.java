@@ -53,7 +53,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private UserMapper userMapper;
 
 	@Value("${session.timeout}")
-	private long cachedTagExpiryTimeout;
+	private long sessionTimeOut;
 
 	@Value("${maxWrongPasswordAttempts}")
 	private Long maxWrongPasswordAttempts;
@@ -101,6 +101,13 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			}
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
+			
+			if (user.getRole().getId() == 2 && Boolean.FALSE.equals(request.getIsHht())) {
+				return new JwtAuthResponse(null, null,
+						"User with this role cannot access the web URL. Please use the HHT device.",
+						HttpStatus.UNAUTHORIZED, true);
+			}
+			
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
 					if (!isCaptchaValid(request)) {
@@ -108,7 +115,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-			    updateRequestSession(request);
+				updateRequestSession(request);
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -168,9 +175,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private void updateRequestSession(JwtRequest request) {
-		request.setLastActivityTime(LocalDateTime.now());
-		request.setCacheExpirationTime(LocalDateTime.now());
-		request.setPassword(null);
+		LocalDateTime now = LocalDateTime.now();
+		request.setLastActivityTime(now);
+		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
+		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
 	}
 
 	private boolean isUserBlocked(User user) {

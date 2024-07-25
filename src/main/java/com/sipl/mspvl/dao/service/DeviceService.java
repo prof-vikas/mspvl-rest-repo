@@ -51,7 +51,7 @@ public class DeviceService {
 	public DeviceApiResponse getAllDevice() {
 		log.info("Device getAllDevice endpoint");
 		try {
-			final List<DeviceMaster> deviceMasterList = (List<DeviceMaster>) deviceRepository.findAllDevice();
+			final List<DeviceMaster> deviceMasterList = (List<DeviceMaster>) deviceRepository.findAll();
 			if (!deviceMasterList.isEmpty()) {
 				log.info("Get All Device List");
 				final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null,
