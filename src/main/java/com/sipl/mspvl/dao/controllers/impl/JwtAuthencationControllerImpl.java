@@ -24,6 +24,7 @@ import com.sipl.mspvl.dao.repositories.DeviceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.exception.CustomRuntimeException;
+import com.sipl.mspvl.mappers.DeviceMasterMapper;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
 import com.sipl.mspvl.response.JwtAuthResponse;
@@ -53,7 +54,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private UserMapper userMapper;
 
 	@Value("${session.timeout}")
-	private long sessionTimeOut;
+	private long cachedTagExpiryTimeout;
 
 	@Value("${maxWrongPasswordAttempts}")
 	private Long maxWrongPasswordAttempts;
@@ -64,6 +65,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Value("${project.name}")
 	public String projectName;
 
+	@Value("${session.timeout}")
+	private long sessionTimeOut;
+
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
 
@@ -72,6 +76,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private DeviceRepository deviceRepository;
+
+	@Autowired
+	private DeviceMasterMapper deviceMasterMapper;
 
 	// TODO
 	// change method name login
@@ -101,13 +108,13 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			}
 			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
-			
+
 			if (user.getRole().getId() == 2 && Boolean.FALSE.equals(request.getIsHht())) {
 				return new JwtAuthResponse(null, null,
 						"User with this role cannot access the web URL. Please use the HHT device.",
 						HttpStatus.UNAUTHORIZED, true);
 			}
-			
+
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
 					if (!isCaptchaValid(request)) {
@@ -135,6 +142,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							deviceRepository.save(deviceMaster);
 
 							storeUserSession(request.getUserName(), request);
+							userDto.setDeviceName(deviceMaster.getDeviceName());
+							userDto.setPassword(null);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
 									false);
 						} else {
@@ -279,3 +288,4 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }
+

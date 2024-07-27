@@ -12,7 +12,7 @@ public interface DeviceRepository extends CrudRepository<DeviceMaster, Integer> 
 	@Query("select d from DeviceMaster d where d.deviceNameFromAndroid=?1")
 	Optional<DeviceMaster> findDeviceByNameAndroid(String deviceName);
 
-	@Query(nativeQuery = true, value = "select d from DeviceMaster d where d.deviceNameFromAndroid=?1 ")
+	@Query("select d from DeviceMaster d where d.deviceNameFromAndroid=?1 ")
 	Optional<DeviceMaster> findByDeviceName(String deviceNameAndroid);
 
 }
