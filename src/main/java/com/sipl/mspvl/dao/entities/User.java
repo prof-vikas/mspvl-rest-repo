@@ -56,7 +56,7 @@ public class User implements Serializable {
 	private Integer wrongPasswordAttempts;
 
 	@Column(name = "isBlocked")
-	private boolean isBlocked;
+	private Boolean isBlocked;
 
 	@Column(name = "block_Time")
 	private LocalDateTime blockTime;
@@ -64,10 +64,5 @@ public class User implements Serializable {
 	@Column(name = "unblock_Time")
 	private LocalDateTime unblockTime;
 
-	@Column(name = "last_Login_Time")
-	private LocalDateTime lastLoginTime;
-
-	@Column(name = "last_Logout_Time")
-	private LocalDateTime lastLogoutTime;
-
+	
 }

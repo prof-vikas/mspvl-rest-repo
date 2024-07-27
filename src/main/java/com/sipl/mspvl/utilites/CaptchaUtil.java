@@ -17,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 public class CaptchaUtil {
-	//Creating Captcha Object
 	public static Captcha createCaptcha(Integer width, Integer height) {
 		return new Captcha.Builder(width, height).addBackground(new GradiatedBackgroundProducer())
 				.addText(new DefaultTextProducer(), new DefaultWordRenderer()).addNoise(new CurvedLineNoiseProducer())
@@ -33,7 +32,7 @@ public class CaptchaUtil {
 			byte[] byteArray = Base64.getEncoder().encode(bos.toByteArray());
 			image = new String(byteArray);
 		} catch (Exception e) {
-			log.error("Exception in encodeCaptcha ",e);
+			log.error("Exception in encodeCaptcha ", e);
 		}
 		return image;
 	}

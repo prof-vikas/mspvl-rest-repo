@@ -13,13 +13,36 @@ import io.jsonwebtoken.ExpiredJwtException;
 @ControllerAdvice
 public class CustomExceptionHandler {
 
-    
 	@ExceptionHandler(value = { ExpiredJwtException.class })
 	public ResponseEntity<ApiResponse> handleExpiredJwtException(ExpiredJwtException ex, WebRequest request) {
 		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
-				new ApiResponse("Due to inactivity your session has been expired ", HttpStatus.REQUEST_TIMEOUT, true),
-				HttpStatus.REQUEST_TIMEOUT);
+				new ApiResponse("Token Has Been Expired", HttpStatus.NOT_ACCEPTABLE, true), HttpStatus.NOT_ACCEPTABLE);
 		return apiReponse;
 	}
-}
 
+	@ExceptionHandler(value = { CustomRuntimeException.class })
+	public ResponseEntity<ApiResponse> handleSessionExpired(CustomRuntimeException ex, WebRequest request) {
+		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
+				new ApiResponse("Due to inactivity your session has been expired please relogin",
+						HttpStatus.REQUEST_TIMEOUT, true),
+				HttpStatus.OK);
+		return apiReponse;
+	}
+
+	@ExceptionHandler(value = { UserBlockedException.class })
+	public ResponseEntity<ApiResponse> UserBlockedException(UserBlockedException ex, WebRequest request) {
+		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
+				new ApiResponse("You are blocked, please contact the admin or try logging in after some time.",
+						HttpStatus.REQUEST_TIMEOUT, true),
+				HttpStatus.OK);
+		return apiReponse;
+	}
+
+	@ExceptionHandler(value = { SessionExpireException.class })
+	public ResponseEntity<ApiResponse> SessionException(SessionExpireException ex, WebRequest request) {
+		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
+				new ApiResponse("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT, true), HttpStatus.OK);
+		return apiReponse;
+	}
+
+}

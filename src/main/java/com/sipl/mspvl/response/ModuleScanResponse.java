@@ -31,4 +31,5 @@ public class ModuleScanResponse implements Serializable{
     private String moduleEfficiency;
     private String classLabel;
     private String irradiance;
+    private String powerBin;
 }
