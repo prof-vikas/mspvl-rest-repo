@@ -32,7 +32,7 @@ public class ThresholdSerivce {
 	private ThresholdParamtersConfig thresholdParamtersConfig;
 
 	@Transactional
-	@CacheEvict(value = "ThresholdParameter", allEntries = true)
+	@CacheEvict(value = "ThresholdParameterForMSPVL", allEntries = true)
 	public ThresholdApiResponse updateThresholdParameterValue(ThresholdParameterDto thresholdParameterDto) {
 		log.info("<<start>>updateThresholdParameterValue<<start>>");
 		try {
@@ -67,7 +67,7 @@ public class ThresholdSerivce {
 		return new ThresholdApiResponse(null, HttpStatus.OK, "Threshold Value Not Updated Successfully", true);
 	}
 
-	@Cacheable(value = "ThresholdParameter")
+	@Cacheable(value = "GetThresholdParameterForMSPVL")
 	public ThresholdApiResponse getThresholdParameters() {
 		log.info("<<start>>getThresholdParameters<<start>>");
 		try {

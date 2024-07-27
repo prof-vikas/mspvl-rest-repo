@@ -29,7 +29,7 @@ public class ToleranceService {
     @Autowired
     private ToleranceRepository toleranceRepository;
 
-    @Cacheable
+    @Cacheable(value = "ToleranceServiceForMSPVL")
     public ToleranceApiResponse getActiveTolerance() {
 	log.info("<<start>>getToleranceForThreshold<<start>>");
 	try {
@@ -50,7 +50,7 @@ public class ToleranceService {
     }
 
     @Transactional
-    @CacheEvict(allEntries = true)
+    @CacheEvict(value = "ToleranceServiceForMSPVLupdateThresholdTolerance",allEntries = true)
     public ToleranceApiResponse updateThresholdTolerance(ToleranceDto toleranceDto) {
 	log.info("<<start>>updateThresholdTolerance<<start>>");
 	try {

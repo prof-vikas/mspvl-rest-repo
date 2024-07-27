@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -14,12 +15,7 @@ import io.jsonwebtoken.SignatureAlgorithm;
 
 @Component
 public class JwtTokenHelper {
-	
-//	@Value("${token.validity}")
-//	private Long JWT_TOKEN_VALIDITY;
-	
-	
-	public static final long JWT_TOKEN_VALIDITY = 1 * 60 * 60;
+	public static final long JWT_TOKEN_VALIDITY = 10 * 60 * 60;
 
 	private String secret = "jwtTokenKey";
 
@@ -74,3 +70,4 @@ public class JwtTokenHelper {
 		return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
 	}
 }
+

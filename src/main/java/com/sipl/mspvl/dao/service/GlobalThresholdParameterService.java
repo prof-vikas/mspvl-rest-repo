@@ -29,7 +29,7 @@ public class GlobalThresholdParameterService {
 	GlobalThresholdParameterMapper globalThresholdParameterMapper;
 
 	@Transactional
-	@CacheEvict(value = "GlobalThresholdParameter", allEntries = true)
+	@CacheEvict(value = "GlobalThresholdParameterForMSPVL", allEntries = true)
 	public GlobalThresholdParameterApiResponse updateGlobalThresholdParametersValue(
 			List<GlobalThresholdParameterMasterDto> globalThresholdParameterMasterDtos) {
 		log.info("<<start>>updateGlobalThresholdParametersValue<<start>>");

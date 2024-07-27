@@ -17,14 +17,12 @@ import com.sipl.mspvl.dao.repositories.UserRespository;
 
 @Component
 public class CustomUserDetailService implements UserDetailsService {
-
 	@Autowired
 	private UserRespository userRespository;
-	
 
 	@Override
 	public UserDetails loadUserByUsername(String userId) throws UsernameNotFoundException {
-		final Optional<User> fatchedFromDb = userRespository.findByUserActiveId(userId);
+		final Optional<User> fatchedFromDb = userRespository.findByActiveUserName(userId);
 		if (fatchedFromDb.isPresent()) {
 			return new org.springframework.security.core.userdetails.User(fatchedFromDb.get().getUserId(),
 					fatchedFromDb.get().getPassword(), getAuthority(fatchedFromDb.get()));
@@ -38,5 +36,5 @@ public class CustomUserDetailService implements UserDetailsService {
 		authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().getName()));
 		return authorities;
 	}
-
 }
+
