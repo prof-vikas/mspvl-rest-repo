@@ -20,7 +20,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
 import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
+import com.sipl.mspvl.dao.repositories.UserInterfaceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.exception.CustomRuntimeException;
@@ -79,7 +81,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private DeviceMasterMapper deviceMasterMapper;
-
+	@Autowired
+	private UserInterfaceRepository userInterfaceRepository;
 	// TODO
 	// change method name login
 	// Changed object name to LoginRequest
@@ -122,7 +125,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-				updateRequestSession(request);
+				updateRequestSession(request, user);
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -183,11 +186,15 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
 	}
 
-	private void updateRequestSession(JwtRequest request) {
+	private void updateRequestSession(JwtRequest request, User user) {
+		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
 		request.setLastActivityTime(now);
+		userInterface.setLoginTime(now);
+		 userInterface.setUser(user);
 		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
 		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
+		userInterfaceRepository.save(userInterface);
 	}
 
 	private boolean isUserBlocked(User user) {

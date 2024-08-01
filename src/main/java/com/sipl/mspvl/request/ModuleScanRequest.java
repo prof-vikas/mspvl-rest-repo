@@ -10,4 +10,5 @@ public class ModuleScanRequest {
     private String moduleSerialNumber;
     private Integer moduleLineId;
     private String moduleLineName;
+    public String RequestId;
 }

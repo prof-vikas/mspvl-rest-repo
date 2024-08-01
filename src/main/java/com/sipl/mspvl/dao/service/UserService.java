@@ -9,13 +9,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.sipl.mspvl.dao.entities.Role;
 import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.RoleRepository;
+import com.sipl.mspvl.dao.repositories.UserInterfaceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.mappers.UserMapper;
@@ -54,6 +58,8 @@ public class UserService {
 	@Value("${project.name}")
 	public String projectName;
 
+	@Autowired
+	private UserInterfaceRepository userInterfaceRepository;
 	// @Cacheable
 	public ResponseEntity<UserApiResponse> validateUser(String userId, String password) {
 		log.info("User validate endpoint, userID: " + userId + ", password: " + password);
@@ -227,6 +233,15 @@ public class UserService {
 			String pattern = projectName + userId + "_";
 			log.info("Captcha session key to delete is: {}", pattern);
 			redisUserDetailsCacheService.removeCaptcha(pattern);
+			Pageable pageable = PageRequest.of(0, 1);
+            List<UserInterface> userInterfaces = userInterfaceRepository.findLatestByUserName(userId, pageable);
+
+            if (!userInterfaces.isEmpty()) {
+                UserInterface userInterface = userInterfaces.get(0);
+                userInterface.setLogoutTime(LocalDateTime.now());
+                userInterfaceRepository.save(userInterface);
+                return new UserApiResponse(null, null, HttpStatus.OK, "Session has been cleared for user " + userId, false);
+            } 
 			return new UserApiResponse(null, null, HttpStatus.OK, "Session has been cleared for user " + userId, false);
 		} catch (final Exception e) {
 			log.error("User deleteFromCache Exception: ", e);
