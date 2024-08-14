@@ -1,9 +1,9 @@
 package com.sipl.mspvl.utilites;
 
-
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -24,8 +24,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
-
+import com.sipl.mspvl.dao.entities.DeviceMaster;
+import com.sipl.mspvl.dao.repositories.DeviceRepository;
 import com.sipl.mspvl.exception.CustomRuntimeException;
+import com.sipl.mspvl.exception.DeviceNotApprovedException;
 import com.sipl.mspvl.exception.SessionExpireException;
 import com.sipl.mspvl.exception.UserBlockedException;
 import com.sipl.mspvl.request.JwtRequest;
@@ -37,6 +39,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 public class JwtRequestFilter extends OncePerRequestFilter {
+
+	@Autowired
+	private DeviceRepository deviceRepository;
 
 	@Autowired
 	private UserDetailsService userDetailsService;
@@ -80,7 +85,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
-
+//		JwtRequest cachedValue = null;
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {
@@ -119,6 +124,21 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
 						// redisUserDetailsCacheService.put(uniqueUserId, userData);
 					}
+
+					String deviceName = cachedValue.getDeviceNameFromAndroid();
+					if (deviceName != null) {
+						log.info("DeviceName: {}", deviceName);
+						Optional<DeviceMaster> existingDevice = deviceRepository.findDeviceByNameAndroid(deviceName);
+						if (existingDevice.isPresent()) {
+							DeviceMaster deviceMaster = existingDevice.get();
+							if (deviceMaster.getIsApproved() == null || !deviceMaster.getIsApproved()
+									|| deviceMaster.getIsActive() == null || !deviceMaster.getIsActive()) {
+								throw new DeviceNotApprovedException(
+										"Your device has been rejeted, please contact the admin.",
+										HttpStatus.FORBIDDEN);
+							}
+						}
+					}
 				}
 			} catch (IllegalArgumentException e) {
 				log.info("JwtRequestFilter - Unable to get Jwt token", e);
@@ -133,6 +153,9 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 				return;
 			} catch (ExpiredJwtException e) {
 				handleExpiredJwtToken(request, response, token, uniqueUserId, e);
+				return;
+			} catch (DeviceNotApprovedException e) {
+				handleExpiredForDeviceNotApprovedException(request, response, token, uniqueUserId, e);
 				return;
 			} catch (MalformedJwtException e) {
 				log.info("JwtRequestFilter - Invalid jwt", e);
@@ -157,6 +180,15 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		}
 
 		filterChain.doFilter(request, response);
+	}
+
+	private void handleExpiredForDeviceNotApprovedException(HttpServletRequest request, HttpServletResponse response,
+			String token, String uniqueUserId, DeviceNotApprovedException e) {
+		log.info("Device Not Approved Exception - ", e);
+		redisTemplateForToken.delete("Blocked_" + uniqueUserId);
+		redisUserDetailsCacheService.remove(uniqueUserId);
+		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
+		resolver.resolveException(request, response, null, e);
 	}
 
 	private void handleBlockedUser(HttpServletRequest request, HttpServletResponse response, String username,
