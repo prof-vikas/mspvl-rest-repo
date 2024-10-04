@@ -44,5 +44,12 @@ public class CustomExceptionHandler {
 				new ApiResponse("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT, true), HttpStatus.OK);
 		return apiReponse;
 	}
+	
+	@ExceptionHandler(value = { DeviceNotApprovedException.class })
+	public ResponseEntity<ApiResponse> DeviceNotApprovedException(DeviceNotApprovedException ex, WebRequest request) {
+		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
+				new ApiResponse("Your device has been rejeted, please contact the admin.", HttpStatus.REQUEST_TIMEOUT, true), HttpStatus.OK);
+		return apiReponse;
+	}
 
 }

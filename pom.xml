@@ -116,6 +116,11 @@
 			<groupId>ch.qos.logback</groupId>
 			<artifactId>logback-classic</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.hibernate</groupId>
+			<artifactId>hibernate-envers</artifactId>
+			<version>5.6.1.Final</version>
+		</dependency>
    <dependency>
             <groupId>redis.clients</groupId>
             <artifactId>jedis</artifactId>
@@ -182,6 +187,7 @@
 		<groupId>javax.xml.bind</groupId>
 		<artifactId>jaxb-api</artifactId>
 	</dependency>
+	
 	</dependencies>
 	<build>
 		<finalName>${project.artifactId}</finalName>

@@ -20,7 +20,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
 import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
+import com.sipl.mspvl.dao.repositories.UserInterfaceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.dtos.UserDto;
 import com.sipl.mspvl.exception.CustomRuntimeException;
@@ -79,6 +81,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Autowired
 	private DeviceMasterMapper deviceMasterMapper;
+	@Autowired
+	private UserInterfaceRepository userInterfaceRepository;
 
 	// TODO
 	// change method name login
@@ -91,8 +95,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		try {
 			UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
 			if (isUserLoggedIn(userDetails.getUsername())) {
+				Long expirationTime = getUserCacheExpirationTime(userDetails.getUsername());
 				return new JwtAuthResponse(null, null,
-						"User is already logged in from another device. Please logout first or wait for the session to expire.",
+						"User is already logged in from another device. Please logout first or wait for the session to expire "
+								+ expirationTime + " seconds Remaining",
 						HttpStatus.UNAUTHORIZED, true);
 			}
 			// Retrieve the user entity from the database
@@ -122,7 +128,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-				updateRequestSession(request);
+				updateRequestSession(request, user);
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -141,7 +147,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 							deviceRepository.save(deviceMaster);
 
-							storeUserSession(request.getUserName(), request);
+							storeUserSession(userDetails.getUsername(), request);
 							userDto.setDeviceName(deviceMaster.getDeviceName());
 							userDto.setPassword(null);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
@@ -169,7 +175,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 						}
 					}
 				}
-				storeUserSession(request.getUserName(), request);
+				storeUserSession(userDetails.getUsername(), request);
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
 			}
@@ -183,11 +189,15 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
 	}
 
-	private void updateRequestSession(JwtRequest request) {
+	private void updateRequestSession(JwtRequest request, User user) {
+		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
 		request.setLastActivityTime(now);
+		userInterface.setLoginTime(now);
+		userInterface.setUser(user);
 		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
 		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
+		userInterfaceRepository.save(userInterface);
 	}
 
 	private boolean isUserBlocked(User user) {
@@ -271,6 +281,12 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.contains(uniqueUserId);
 	}
 
+	private Long getUserCacheExpirationTime(String userId) {
+		String uniqueUserId = projectName + userId;
+		Long expirationTimeInSeconds = redisUserDetailsCacheService.getExpire(uniqueUserId);
+		return expirationTimeInSeconds;
+	}
+
 	private void storeUserSession(String userId, JwtRequest request) {
 		try {
 			String uniqueUserId = projectName + userId;
@@ -288,4 +304,3 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }
-

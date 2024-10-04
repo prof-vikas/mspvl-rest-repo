@@ -120,4 +120,6 @@ public interface TransactionMapper {
 			Page<Transaction> transactionToMap) {
 		return transactionToMap.map(this::mapTransactionToTransactionReportMetaDataDto);
 	}
+
+	Transaction mapSunSimulatorModuleTransactionToTransaction(String barcode);
 }

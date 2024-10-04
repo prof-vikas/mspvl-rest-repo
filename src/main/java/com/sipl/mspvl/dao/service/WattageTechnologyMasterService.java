@@ -29,7 +29,7 @@ public class WattageTechnologyMasterService {
     @Autowired
     private WattageTechnologyMasterMapper wattageTechnologyMasterMapper;
 
-    @Cacheable("getAllTechWattageCache")
+    @Cacheable("getAllTechWattageCacheForMspvl")
     public WattageTechnologyMasterApiResponse getAll() {
 	log.info("<<start>>getThresholdParametersValueBasedOnTechnology<<start>>");
 	try {
@@ -58,7 +58,7 @@ public class WattageTechnologyMasterService {
 		true);
     }
 
-    @CacheEvict(value = { "getAllTechWattageCache", "uniqueWattagesCache",
+    @CacheEvict(value = { "getAllTechWattageCacheForMspvl", "uniqueWattagesCache",
 	    "uniqueTechnologiesCache" }, allEntries = true)
     public WattageTechnologyMasterApiResponse addWattageAndTechnology(
 	    WattageTechnologyMasterDto wattageTechnologyMasterDto) {
@@ -95,7 +95,7 @@ public class WattageTechnologyMasterService {
 		true);
     }
 
-    @Cacheable("uniqueWattagesCache")
+    @Cacheable("uniqueWattagesCacheForMspvl")
     public WattageApiResponse getUniqueWattages() {
 	log.info("<<start>>getUniqueWattages<<start>>");
 	try {
@@ -119,7 +119,7 @@ public class WattageTechnologyMasterService {
 	return new WattageApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
     }
 
-    @Cacheable("uniqueTechnologiesCache")
+    @Cacheable("uniqueTechnologiesCacheForMspvl")
     public TechnologyApiResponse getUniqueTechnologies() {
 	log.info("<<start>>getUniqueTechnologies<<start>>");
 	try {
@@ -144,7 +144,7 @@ public class WattageTechnologyMasterService {
 	return new TechnologyApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
     }
 
-    @Cacheable("getAllTechWattageCache")
+    @Cacheable("getAllTechWattageCacheForMspvl")
     public WattageTechnologyMasterApiResponse getWattageAndTechnologyDetails(Integer wattage, String technology) {
 	log.info("<<start>>getWattageAndTechnologyDetails<<start>>");
 	try {
