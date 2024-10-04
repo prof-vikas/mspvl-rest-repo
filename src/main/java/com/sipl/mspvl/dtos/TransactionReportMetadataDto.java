@@ -52,4 +52,5 @@ public class TransactionReportMetadataDto implements Serializable{
 	private String tTarget;
 	private String lineName;
 	private String userId;
+	private Integer modeOfTransaction;
 }

@@ -43,4 +43,6 @@ public class SunSimulatorModuleTransaction {
     private String tMonCell;
     private String irrTarget;
     private String tTarget;
+    private String remark;
+    private LocalDateTime offlineGradingTime;
 }

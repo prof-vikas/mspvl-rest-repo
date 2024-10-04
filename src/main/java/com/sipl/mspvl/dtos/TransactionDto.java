@@ -52,4 +52,5 @@ public class TransactionDto implements Serializable{
     private String tTarget;
     private String lineName;
     private String PowerBin;
+    private Integer modeOfTransaction; 
 }

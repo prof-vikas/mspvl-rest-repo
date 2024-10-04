@@ -9,6 +9,8 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
+
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -16,6 +18,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "WRITERECORD_RFID")
 @NoArgsConstructor
+@Audited
 public class WriterRecordRfid implements Serializable {
     private static final long serialVersionUID = -8092399472924442255L;
     @Id

@@ -31,18 +31,19 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
 	@Autowired
 	private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
 	@Override
 	protected void configure(HttpSecurity http) throws Exception {
 		http.csrf().disable().authorizeRequests().antMatchers("/api/v1/auth/**").permitAll()
-				.antMatchers("/users/**").permitAll()
-//				.antMatchers("/electrical/**").permitAll()
-				.antMatchers("/grades/**").permitAll()
-				.antMatchers("/lines/**").permitAll().antMatchers("/device/**").permitAll()
 				.antMatchers("/captcha/**").permitAll()
-				.antMatchers("/users/deleteFromCache/**").permitAll()
-				.antMatchers("/captcha/**").permitAll()
-				.anyRequest().authenticated().and().exceptionHandling()
-				.authenticationEntryPoint(jwtAuthenticationEntryPoint).and().sessionManagement()
+//		.antMatchers("/users/**").permitAll()
+//		.antMatchers("/electrical/**").permitAll()
+				.antMatchers("/grades/**").permitAll().antMatchers("/users/**").permitAll().antMatchers("/visual/**")
+				.permitAll().antMatchers("/electrical/**").permitAll().antMatchers("/networkmonitor/**").permitAll()
+				.antMatchers("/lines/**").permitAll().antMatchers("/facade/scan/**").permitAll()
+				.antMatchers("/facade/submit/**").permitAll().antMatchers("/api/v1/offline-grading/**").permitAll()
+				.antMatchers("/users/deleteFromCache/**").permitAll().anyRequest().authenticated().and()
+				.exceptionHandling().authenticationEntryPoint(jwtAuthenticationEntryPoint).and().sessionManagement()
 				.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
 
 		http.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
@@ -58,7 +59,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 //	public BCryptPasswordEncoder passwordEncoder() {
 //		return new BCryptPasswordEncoder(10);
 //	}
-	
+
 	@Bean
 	public CustomPasswordEncoder customPasswordEncoder() {
 		return new CustomPasswordEncoder();
