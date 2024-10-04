@@ -12,6 +12,9 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.RelationTargetAuditMode;
+
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -21,6 +24,7 @@ import lombok.NoArgsConstructor;
 //@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 //@Cacheable
 @NoArgsConstructor
+@Audited
 public class SunSimulator implements Serializable {
 	private static final long serialVersionUID = 1L;
 
@@ -37,6 +41,7 @@ public class SunSimulator implements Serializable {
 
 	@ManyToOne
 	@JoinColumn(name = "module_line_id")
+	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private ModuleLine moduleLine;
 
 	@Column(name = "Is_Sun_Sim_Online")

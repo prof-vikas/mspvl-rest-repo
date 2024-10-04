@@ -36,7 +36,7 @@ public class CurrentLoginUserService {
 			response.setLoggedInUsers(loggedInUsers);
 			return new CurrentLoginUserApiResponse(loggedInUsers, HttpStatus.OK, "Get all current login users", false);
 		} catch (final Exception e) {
-			log.error("Exception in generateCaptcha: ", e);
+			log.error("Exception while Calling Current login user: ", e);
 		}
 		log.info("Returning error response due to exception");
 		return new CurrentLoginUserApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR,

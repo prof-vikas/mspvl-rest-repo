@@ -51,19 +51,23 @@ public class RedisUserDetailsCacheService {
 		return false;
 	}
 
-	public void blockUser(String requesterUserId , String key)  {
-		 if (requesterUserId.equals(key)) {
-	            log.info("User {} attempted to block themselves.", requesterUserId);
-	            throw new SelfBlockException("You don't have access to block yourself.", HttpStatus.FORBIDDEN);
-	        }
+	public void blockUser(String requesterUserId, String key) {
+		if (requesterUserId.equals(key)) {
+			log.info("User {} attempted to block themselves.", requesterUserId);
+			throw new SelfBlockException("You don't have access to block yourself.", HttpStatus.FORBIDDEN);
+		}
 
-	        String blockedKey = "Blocked_" + key;
-	        valueOperations.set(blockedKey, key);
-	        log.info("Blocked key {} has been set for user {}.", blockedKey, key);
-	       
-	        log.info("User {} has been blocked and their session data has been removed.", key);
-	    }
+		String blockedKey = "Blocked_" + key;
+		valueOperations.set(blockedKey, key);
+		log.info("Blocked key {} has been set for user {}.", blockedKey, key);
 
+		Boolean isDeleted = valueOperations.getOperations().delete(key);
+		if (isDeleted != null && isDeleted) {
+			log.info("User {} has been blocked and their session data has been removed from cache.", key);
+		} else {
+			log.warn("Failed to remove session data for user {} from cache.", key);
+		}
+	}
 
 	public void putWithTimeout(String key, String value, long timeoutMinutes) {
 		redisTemplateForToken.opsForValue().set(key, value, timeoutMinutes, TimeUnit.SECONDS);
@@ -129,7 +133,7 @@ public class RedisUserDetailsCacheService {
 		Set<String> keys = redisTemplateForToken.keys(projectName + "*");
 		List<String> loggedInUsers = new ArrayList<>();
 		for (String key : keys) {
-			if (key.startsWith(projectName) && key.indexOf("_", projectName.length()) == -1) {
+			if (key.startsWith(projectName)) {
 				String username = key.replace(projectName, "");
 				loggedInUsers.add(username);
 			}
@@ -137,7 +141,6 @@ public class RedisUserDetailsCacheService {
 		log.info("Retrieved {} logged in users for project {} from Redis", loggedInUsers.size(), projectName);
 		return loggedInUsers;
 	}
-
 
 	public boolean isTokenBlacklisted(String uniqueUserId) {
 		return redisTemplateForToken.hasKey(uniqueUserId);
@@ -148,5 +151,9 @@ public class RedisUserDetailsCacheService {
 		removeCaptcha(keyPattern);
 		String uniqueUserId = projectName + userId;
 		remove(uniqueUserId);
+	}
+
+	public Long getExpire(String key) {
+		return redisTemplateForToken.getExpire(key, TimeUnit.SECONDS);
 	}
 }

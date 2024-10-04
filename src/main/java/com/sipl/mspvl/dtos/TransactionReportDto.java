@@ -149,4 +149,8 @@ public class TransactionReportDto implements Serializable{
    	
    	@CsvBindByPosition(position = 42)
    	private String shiftMaster;
+   	
+    @CsvBindByPosition(position = 40)
+    private Integer modeOfTransaction;
+
 }

@@ -1,5 +1,7 @@
 package com.sipl.mspvl.dao.repositories;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 
@@ -11,4 +13,9 @@ public interface SunSimulatorRespository extends CrudRepository<SunSimulator, In
 
     @Query("select ss from SunSimulator ss where ss.id=?1")
     SunSimulator getSunSimulatorBasedDetails(int id);
+
+    @Query("select ss from SunSimulator ss where ss.id=?1")
+	List<SunSimulator> getSunSimulatorsByModuleLineId(int lineId);
+
+//	void getsunsimulatorline(int sunSimulatorId);
 }

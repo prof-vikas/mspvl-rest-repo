@@ -25,7 +25,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.sipl.mspvl.dao.entities.DeviceMaster;
+import com.sipl.mspvl.dao.entities.User;
+import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
+import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.exception.DeviceNotApprovedException;
 import com.sipl.mspvl.exception.SessionExpireException;
@@ -61,12 +64,18 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 	@Value("${session-validity}")
 	private long sessionValidity;
 
+	@Value("${session.timeout.android}")
+	private long sessionTimeoutAndroid;
+
 	@Autowired
 	@Qualifier("handlerExceptionResolver")
 	private HandlerExceptionResolver resolver;
 
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
+
+	@Autowired
+	private UserRespository userRespository;
 
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
@@ -85,50 +94,62 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
-//		JwtRequest cachedValue = null;
+
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {
 				username = this.jwtTokenHelper.getUsernameFromToken(token);
 				uniqueUserId = projectName + username;
-
+				log.info("uniqueUserId from jwt request: " + uniqueUserId);
 				if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
 					response.setStatus(HttpStatus.FORBIDDEN.value());
-//					redisTemplateForToken.delete("Blocked_" + uniqueUserId);
 					throw new UserBlockedException(
 							"You are blocked, please contact the admin or try logging in after some time.",
 							HttpStatus.REQUEST_TIMEOUT);
 				}
 
-				JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
-						JwtRequest.class);
-//				if (cachedValue != null) {
-				if (cachedValue == null) {
-					throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
-				} else {
+				String sessionExpiredKey = uniqueUserId + ":sessionExpired";
+				Boolean isSessionExpired = redisTemplateForToken.hasKey(sessionExpiredKey);
+
+				if (isSessionExpired != null && isSessionExpired) {
+					log.info("Session already marked as expired.");
+					filterChain.doFilter(request, response);
+					return;
+				}
+
+				Optional<User> optionalUser = userRespository.findByActiveUserName(username);
+
+				User user = optionalUser.get();
+				if (user.getRole().getId() == 2) {
+					log.info("Android user detected. Applying session timeout for Android users.");
+
+					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
+							JwtRequest.class);
+
+					if (cachedValue == null) {
+						log.info("Cached session not found for the Android user.");
+						throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
+					}
+
 					LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
 					LocalDateTime currentTime = LocalDateTime.now();
 					long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
-					log.info("time difference {}", minutesDifference);
-					log.info("cacheTimeOut {}", sessionTimeOut);
-					if (minutesDifference >= sessionTimeOut) {
-						log.info("Session timeout: {}", minutesDifference);
-						throw new CustomRuntimeException(
-								"Due to inactivity your session has been expired please relogin",
+					log.info("Time difference: {} minutes", minutesDifference);
+					log.info("Android session timeout: {} minutes", sessionTimeoutAndroid);
+					if (minutesDifference >= sessionTimeoutAndroid) {
+						log.info("Session timeout for Android user: {}", minutesDifference);
+						throw new CustomRuntimeException("Your Android session has expired. Please re-login.",
 								HttpStatus.REQUEST_TIMEOUT);
 					} else {
 						cachedValue.setLastActivityTime(LocalDateTime.now());
 						String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
-						log.info("UserData is {}", userData);
-						// Update the cache with a new timeout
-						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
-						// redisUserDetailsCacheService.put(uniqueUserId, userData);
+						log.info("Updating cache for Android user with new session timeout.");
+						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionTimeoutAndroid);
 					}
-
 					String deviceName = cachedValue.getDeviceNameFromAndroid();
 					if (deviceName != null) {
 						log.info("DeviceName: {}", deviceName);
-						Optional<DeviceMaster> existingDevice = deviceRepository.findDeviceByNameAndroid(deviceName);
+						Optional<DeviceMaster> existingDevice = deviceRepository.findByDeviceName(deviceName);
 						if (existingDevice.isPresent()) {
 							DeviceMaster deviceMaster = existingDevice.get();
 							if (deviceMaster.getIsApproved() == null || !deviceMaster.getIsApproved()
@@ -138,6 +159,36 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 										HttpStatus.FORBIDDEN);
 							}
 						}
+					}
+				} else {
+					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
+							JwtRequest.class);
+					UserInterface userInterface = new UserInterface();
+					if (cachedValue == null) {
+						log.info("getting value from cachedValue" + cachedValue);
+						userInterface.setLogoutTime(LocalDateTime.now());
+						throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
+					} else {
+						log.info("getting value from cachedValue in else " + cachedValue);
+						LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
+						LocalDateTime currentTime = LocalDateTime.now();
+						long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
+						log.info("time difference {}", minutesDifference);
+						log.info("cacheTimeOut {}", sessionTimeOut);
+						if (minutesDifference >= sessionTimeOut) {
+							log.info("Session timeout: {}", minutesDifference);
+							userInterface.setLoginTime(LocalDateTime.now());
+							throw new CustomRuntimeException(
+									"Due to inactivity your session has been expired please relogin",
+									HttpStatus.REQUEST_TIMEOUT);
+						} else {
+							cachedValue.setLastActivityTime(LocalDateTime.now());
+							String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
+							log.info("UserData is {}", userData);
+							redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
+
+						}
+
 					}
 				}
 			} catch (IllegalArgumentException e) {
@@ -182,18 +233,18 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		filterChain.doFilter(request, response);
 	}
 
-	private void handleExpiredForDeviceNotApprovedException(HttpServletRequest request, HttpServletResponse response,
-			String token, String uniqueUserId, DeviceNotApprovedException e) {
-		log.info("Device Not Approved Exception - ", e);
+	private void handleBlockedUser(HttpServletRequest request, HttpServletResponse response, String username,
+			String token, String uniqueUserId, UserBlockedException e) {
+		log.info("JwtRequestFilter - User has been block", e);
 		redisTemplateForToken.delete("Blocked_" + uniqueUserId);
 		redisUserDetailsCacheService.remove(uniqueUserId);
 		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");
 		resolver.resolveException(request, response, null, e);
 	}
 
-	private void handleBlockedUser(HttpServletRequest request, HttpServletResponse response, String username,
-			String token, String uniqueUserId, UserBlockedException e) {
-		log.info("JwtRequestFilter - User has been block", e);
+	private void handleExpiredForDeviceNotApprovedException(HttpServletRequest request, HttpServletResponse response,
+			String token, String uniqueUserId, DeviceNotApprovedException e) {
+		log.info("Device Not Approved Exception - ", e);
 		redisTemplateForToken.delete("Blocked_" + uniqueUserId);
 		redisUserDetailsCacheService.remove(uniqueUserId);
 		redisUserDetailsCacheService.removeCaptcha(uniqueUserId + "_");

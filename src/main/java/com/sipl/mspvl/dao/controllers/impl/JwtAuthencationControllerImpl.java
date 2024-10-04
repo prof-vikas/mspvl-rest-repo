@@ -83,6 +83,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private DeviceMasterMapper deviceMasterMapper;
 	@Autowired
 	private UserInterfaceRepository userInterfaceRepository;
+
 	// TODO
 	// change method name login
 	// Changed object name to LoginRequest
@@ -94,8 +95,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		try {
 			UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
 			if (isUserLoggedIn(userDetails.getUsername())) {
+				Long expirationTime = getUserCacheExpirationTime(userDetails.getUsername());
 				return new JwtAuthResponse(null, null,
-						"User is already logged in from another device. Please logout first or wait for the session to expire.",
+						"User is already logged in from another device. Please logout first or wait for the session to expire "
+								+ expirationTime + " seconds Remaining",
 						HttpStatus.UNAUTHORIZED, true);
 			}
 			// Retrieve the user entity from the database
@@ -144,7 +147,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 							deviceRepository.save(deviceMaster);
 
-							storeUserSession(request.getUserName(), request);
+							storeUserSession(userDetails.getUsername(), request);
 							userDto.setDeviceName(deviceMaster.getDeviceName());
 							userDto.setPassword(null);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
@@ -172,7 +175,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 						}
 					}
 				}
-				storeUserSession(request.getUserName(), request);
+				storeUserSession(userDetails.getUsername(), request);
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
 			}
@@ -191,7 +194,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		LocalDateTime now = LocalDateTime.now();
 		request.setLastActivityTime(now);
 		userInterface.setLoginTime(now);
-		 userInterface.setUser(user);
+		userInterface.setUser(user);
 		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
 		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
 		userInterfaceRepository.save(userInterface);
@@ -278,6 +281,12 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.contains(uniqueUserId);
 	}
 
+	private Long getUserCacheExpirationTime(String userId) {
+		String uniqueUserId = projectName + userId;
+		Long expirationTimeInSeconds = redisUserDetailsCacheService.getExpire(uniqueUserId);
+		return expirationTimeInSeconds;
+	}
+
 	private void storeUserSession(String userId, JwtRequest request) {
 		try {
 			String uniqueUserId = projectName + userId;
@@ -295,4 +304,3 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return redisUserDetailsCacheService.getObjectFromCache(uniqueUserId, JwtRequest.class);
 	}
 }
-

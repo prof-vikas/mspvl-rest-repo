@@ -144,7 +144,9 @@ public class UserService {
 				if (!userIdFetchedFromDb.getActive()) {
 					userIdFetchedFromDb.setActive(true);
 					userIdFetchedFromDb.setPassword(customPasswordEncoder.encode(userDto.getPassword()));
-//                    userIdFetchedFromDb.setDescription(userDto.getDescription());
+					userIdFetchedFromDb.setIsBlocked(false);
+					userIdFetchedFromDb.setWrongPasswordAttempts(0);
+					userIdFetchedFromDb.setFailedLoginAttempts(0);
 					final User activatedUser = userRespository.save(userIdFetchedFromDb);
 					log.info("Activated User : " + activatedUser);
 					return new UserApiResponse(userMapper.mapUserToUserDto(activatedUser), null, HttpStatus.CREATED,
@@ -158,7 +160,8 @@ public class UserService {
 				userSavedTodb.setActive(true);
 				userSavedTodb.setCreationTime(LocalDateTime.now());
 				userSavedTodb.setPassword(customPasswordEncoder.encode(userDto.getPassword()));
-//				userSavedTodb.setPassword(bCryptPasswordEncoder.encode(userSavedTodb.getPassword()));
+				userSavedTodb.setIsBlocked(false);
+				userSavedTodb.setWrongPasswordAttempts(0);
 				User userTobeSend = userRespository.save(userSavedTodb);
 				log.info("User Saved to Db :" + userTobeSend);
 				return new UserApiResponse(userMapper.mapUserToUserDto(userTobeSend), null, HttpStatus.CREATED,

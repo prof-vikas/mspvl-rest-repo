@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2024-06-25T19:59:38+0530",
+    date = "2024-10-04T10:02:47+0530",
     comments = "version: 1.3.0.Beta2, compiler: javac, environment: Java 1.8.0_144 (Oracle Corporation)"
 )
 @Component
@@ -107,6 +107,7 @@ public class TransactionMapperImpl implements TransactionMapper {
         transaction.setTMonCell( TransactionMapper.getEmptyStringIfNull( sunSimulatorModuleTransaction.getTMonCell() ) );
         transaction.setIrrTarget( TransactionMapper.getEmptyStringIfNull( sunSimulatorModuleTransaction.getIrrTarget() ) );
         transaction.setTTarget( TransactionMapper.getEmptyStringIfNull( sunSimulatorModuleTransaction.getTTarget() ) );
+        transaction.setOfflineGradingTime( sunSimulatorModuleTransaction.getOfflineGradingTime() );
 
         return transaction;
     }
@@ -168,6 +169,7 @@ public class TransactionMapperImpl implements TransactionMapper {
         transactionDto.setTMonCell( TransactionMapper.getEmptyStringIfNull( transaction.getTMonCell() ) );
         transactionDto.setIrrTarget( TransactionMapper.getEmptyStringIfNull( transaction.getIrrTarget() ) );
         transactionDto.setTTarget( TransactionMapper.getEmptyStringIfNull( transaction.getTTarget() ) );
+        transactionDto.setModeOfTransaction( transaction.getModeOfTransaction() );
 
         return transactionDto;
     }
@@ -221,6 +223,7 @@ public class TransactionMapperImpl implements TransactionMapper {
         transaction.setTMonCell( TransactionMapper.getEmptyStringIfNull( transactionDto.getTMonCell() ) );
         transaction.setIrrTarget( TransactionMapper.getEmptyStringIfNull( transactionDto.getIrrTarget() ) );
         transaction.setTTarget( TransactionMapper.getEmptyStringIfNull( transactionDto.getTTarget() ) );
+        transaction.setModeOfTransaction( transactionDto.getModeOfTransaction() );
 
         return transaction;
     }
@@ -296,6 +299,7 @@ public class TransactionMapperImpl implements TransactionMapper {
         transactionReportDto.setTMonCell( TransactionMapper.getEmptyStringIfNull( transaction.getTMonCell() ) );
         transactionReportDto.setIrrTarget( TransactionMapper.getEmptyStringIfNull( transaction.getIrrTarget() ) );
         transactionReportDto.setTTarget( TransactionMapper.getEmptyStringIfNull( transaction.getTTarget() ) );
+        transactionReportDto.setModeOfTransaction( transaction.getModeOfTransaction() );
 
         return transactionReportDto;
     }
@@ -357,6 +361,7 @@ public class TransactionMapperImpl implements TransactionMapper {
         transactionReportMetadataDto.setTMonCell( TransactionMapper.getEmptyStringIfNull( transaction.getTMonCell() ) );
         transactionReportMetadataDto.setIrrTarget( TransactionMapper.getEmptyStringIfNull( transaction.getIrrTarget() ) );
         transactionReportMetadataDto.setTTarget( TransactionMapper.getEmptyStringIfNull( transaction.getTTarget() ) );
+        transactionReportMetadataDto.setModeOfTransaction( transaction.getModeOfTransaction() );
 
         return transactionReportMetadataDto;
     }
@@ -373,6 +378,19 @@ public class TransactionMapperImpl implements TransactionMapper {
         }
 
         return list;
+    }
+
+    @Override
+    public Transaction mapSunSimulatorModuleTransactionToTransaction(String barcode) {
+        if ( barcode == null ) {
+            return null;
+        }
+
+        Transaction transaction = new Transaction();
+
+        transaction.setBarcode( TransactionMapper.getEmptyStringIfNull( barcode ) );
+
+        return transaction;
     }
 
     private String transactionSunSimulatorModuleLineName(Transaction transaction) {
