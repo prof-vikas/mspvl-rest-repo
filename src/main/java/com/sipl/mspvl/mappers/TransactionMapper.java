@@ -96,7 +96,8 @@ public interface TransactionMapper {
 			@Mapping(target = "rshunt", source = "transaction.rshunt"),
 			@Mapping(target = "lineName", source = "transaction.sunSimulator.moduleLine.name"),
 			@Mapping(target = "visualDefectLocation", source = "visualDefectLocation", qualifiedByName = "getEmptyStringIfNull"),
-			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull") })
+			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull"),
+	})
 	TransactionReportDto mapTransactionToTransactionReportDto(Transaction transaction);
 
 	@Mappings({ @Mapping(target = "grade", source = "grade", qualifiedByName = "getGrade"),
@@ -111,7 +112,8 @@ public interface TransactionMapper {
 			@Mapping(target = "rshunt", source = "transaction.rshunt"),
 			@Mapping(target = "lineName", source = "transaction.sunSimulator.moduleLine.name"),
 			@Mapping(target = "visualDefectLocation", source = "visualDefectLocation", qualifiedByName = "getEmptyStringIfNull"),
-			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull") })
+			@Mapping(target = "elDefectLocation", source = "elDefectLocation", qualifiedByName = "getEmptyStringIfNull"),
+			@Mapping(target = "offlineGradingTime", source = "transaction.offlineGradingTime", qualifiedByName = "getEmptyStringIfNull"), })
 	TransactionReportMetadataDto mapTransactionToTransactionReportMetaDataDto(Transaction transaction);
 
 	List<TransactionReportDto> mapTransactionsToTransactionReportDtos(List<Transaction> getGradeUpdateTransactions);

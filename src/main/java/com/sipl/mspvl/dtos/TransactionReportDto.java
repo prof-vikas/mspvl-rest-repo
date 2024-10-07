@@ -1,10 +1,12 @@
 package com.sipl.mspvl.dtos;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.Date;
 
 import com.opencsv.bean.CsvBindByPosition;
 import com.opencsv.bean.CsvDate;
+import com.sipl.mspvl.dao.entities.SunSimulator;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -25,7 +27,7 @@ public class TransactionReportDto implements Serializable{
     
     @CsvDate(value = "yyyy-MM-dd")
 	@CsvBindByPosition(position = 2)
-	private Date transactionDate;
+	private LocalDateTime transactionDate;
 	
     @CsvBindByPosition(position = 2)
     private String sunSimulatorName;
@@ -150,7 +152,25 @@ public class TransactionReportDto implements Serializable{
    	@CsvBindByPosition(position = 42)
    	private String shiftMaster;
    	
-    @CsvBindByPosition(position = 40)
+    @CsvBindByPosition(position = 43)
     private Integer modeOfTransaction;
 
+    public String getModeOfTransaction() {
+        if (modeOfTransaction == 1) {
+            return "offline";
+        } else if (modeOfTransaction == 2) {
+            return "online";
+        } else {
+            return "unknown";
+        }
+    }
+
+    // Setter for modeOfTransaction
+    public void setModeOfTransaction(Integer modeOfTransaction) {
+        this.modeOfTransaction = modeOfTransaction;
+    }
+
+    
+    @CsvBindByPosition(position = 44)
+	private LocalDateTime offlineGradingTime;
 }
