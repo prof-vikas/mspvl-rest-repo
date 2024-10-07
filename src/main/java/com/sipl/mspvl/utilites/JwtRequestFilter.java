@@ -25,7 +25,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.sipl.mspvl.dao.entities.DeviceMaster;
-import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
 import com.sipl.mspvl.dao.repositories.UserRespository;
@@ -63,9 +62,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
 	@Value("${session-validity}")
 	private long sessionValidity;
-
-	@Value("${session.timeout.android}")
-	private long sessionTimeoutAndroid;
 
 	@Autowired
 	@Qualifier("handlerExceptionResolver")
@@ -108,44 +104,35 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 							HttpStatus.REQUEST_TIMEOUT);
 				}
 
-				String sessionExpiredKey = uniqueUserId + ":sessionExpired";
-				Boolean isSessionExpired = redisTemplateForToken.hasKey(sessionExpiredKey);
-
-				if (isSessionExpired != null && isSessionExpired) {
-					log.info("Session already marked as expired.");
-					filterChain.doFilter(request, response);
-					return;
-				}
-
-				Optional<User> optionalUser = userRespository.findByActiveUserName(username);
-
-				User user = optionalUser.get();
-				if (user.getRole().getId() == 2) {
-					log.info("Android user detected. Applying session timeout for Android users.");
-
-					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
-							JwtRequest.class);
-
-					if (cachedValue == null) {
-						log.info("Cached session not found for the Android user.");
-						throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
-					}
-
+				JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
+						JwtRequest.class);
+				UserInterface userInterface = new UserInterface();
+				if (cachedValue == null) {
+					log.info("getting value from cachedValue" + cachedValue);
+					userInterface.setLogoutTime(LocalDateTime.now());
+					throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
+				} else {
+					log.info("getting value from cachedValue in else " + cachedValue);
 					LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
 					LocalDateTime currentTime = LocalDateTime.now();
 					long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
-					log.info("Time difference: {} minutes", minutesDifference);
-					log.info("Android session timeout: {} minutes", sessionTimeoutAndroid);
-					if (minutesDifference >= sessionTimeoutAndroid) {
-						log.info("Session timeout for Android user: {}", minutesDifference);
-						throw new CustomRuntimeException("Your Android session has expired. Please re-login.",
+					log.info("time difference {}", minutesDifference);
+					log.info("cacheTimeOut {}", sessionTimeOut);
+					if (minutesDifference >= sessionTimeOut) {
+						log.info("Session timeout: {}", minutesDifference);
+						userInterface.setLoginTime(LocalDateTime.now());
+						throw new CustomRuntimeException(
+								"Due to inactivity your session has been expired please relogin",
 								HttpStatus.REQUEST_TIMEOUT);
 					} else {
 						cachedValue.setLastActivityTime(LocalDateTime.now());
 						String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
-						log.info("Updating cache for Android user with new session timeout.");
-						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionTimeoutAndroid);
+						log.info("UserData is {}", userData);
+						// Update the cache with a new timeout
+						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
+						// redisUserDetailsCacheService.put(uniqueUserId, userData);
 					}
+
 					String deviceName = cachedValue.getDeviceNameFromAndroid();
 					if (deviceName != null) {
 						log.info("DeviceName: {}", deviceName);
@@ -160,46 +147,19 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 							}
 						}
 					}
-				} else {
-					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
-							JwtRequest.class);
-					UserInterface userInterface = new UserInterface();
-					if (cachedValue == null) {
-						log.info("getting value from cachedValue" + cachedValue);
-						userInterface.setLogoutTime(LocalDateTime.now());
-						throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
-					} else {
-						log.info("getting value from cachedValue in else " + cachedValue);
-						LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
-						LocalDateTime currentTime = LocalDateTime.now();
-						long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
-						log.info("time difference {}", minutesDifference);
-						log.info("cacheTimeOut {}", sessionTimeOut);
-						if (minutesDifference >= sessionTimeOut) {
-							log.info("Session timeout: {}", minutesDifference);
-							userInterface.setLoginTime(LocalDateTime.now());
-							throw new CustomRuntimeException(
-									"Due to inactivity your session has been expired please relogin",
-									HttpStatus.REQUEST_TIMEOUT);
-						} else {
-							cachedValue.setLastActivityTime(LocalDateTime.now());
-							String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
-							log.info("UserData is {}", userData);
-							redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
-
-						}
-
-					}
 				}
 			} catch (IllegalArgumentException e) {
 				log.info("JwtRequestFilter - Unable to get Jwt token", e);
 			} catch (CustomRuntimeException e) {
+
 				handleExpiredSession(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (UserBlockedException e) {
+
 				handleBlockedUser(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (SessionExpireException e) {
+
 				handleSessionExpireException(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (ExpiredJwtException e) {
