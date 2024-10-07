@@ -455,6 +455,9 @@ public class GradingUiFacadeService {
 				.setClassLabel(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
 		transactionMappedFromSunSimTransaction
 				.setClassDescription(addingSpaceInClassLabel(latestSunSimulatorModuleTransaction.getClassLabel()));
+		String originalClassLabelForPowerBin = latestSunSimulatorModuleTransaction.getClassLabel();
+		String trimmedClassLabelForPowerBin = getPowerBin(originalClassLabelForPowerBin);
+		transactionMappedFromSunSimTransaction.setPowerBin(trimmedClassLabelForPowerBin);
 		log.info("Inserting transaction to DB");
 		log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
 
@@ -498,6 +501,7 @@ public class GradingUiFacadeService {
 			failedTransaction.setIsRfidSet(true);
 			failedTransaction
 					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+			failedTransaction.setOfflineGradingTime(moduleScanRequest.getOfflineGradingTime());
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
 			final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
@@ -541,12 +545,10 @@ public class GradingUiFacadeService {
 									.mapSunSimulatorModuleTransactionToTransaction(
 											latestSunSimulatorModuleTransaction.getBarcode());
 							transactionMappedFromSunSimTransaction.setUser(new User(moduleScanRequest.getUserId()));
-							transactionMappedFromSunSimTransaction
-									.setOfflineGradingTime(moduleScanRequest.getOfflineGradingTime());
 							if (latestSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
 								transactionMappedFromSunSimTransaction.setSunSimulator(null);
 								transactionMappedFromSunSimTransaction
-										.setRejectionRemark("Module Serial Number is not present in SunSimulator");
+										.setRejectionRemark("Module Serial Number is not present in SunSimulator SAP");
 							} else {
 								transactionMappedFromSunSimTransaction.setSunSimulator(
 										new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
@@ -567,7 +569,32 @@ public class GradingUiFacadeService {
 									"Barcode Exists", true);
 						}
 					} else {
-						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
+
+						final Transaction transactionMappedFromSunSimTransaction = transactionMapper
+								.mapSunSimulatorModuleTransactionToTransaction(
+										latestSunSimulatorModuleTransaction.getBarcode());
+						transactionMappedFromSunSimTransaction.setUser(new User(moduleScanRequest.getUserId()));
+						if (latestSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
+							transactionMappedFromSunSimTransaction.setSunSimulator(null);
+							transactionMappedFromSunSimTransaction
+									.setRejectionRemark("Module Serial Number is not present in SunSimulator");
+						} else {
+							transactionMappedFromSunSimTransaction.setSunSimulator(
+									new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
+						}
+						transactionMappedFromSunSimTransaction.setIsCompleted(true);
+						transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
+						transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
+						transactionMappedFromSunSimTransaction
+								.setRejectionRemark("SAP application is down or delayed response from SAP");
+						transactionMappedFromSunSimTransaction
+								.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
+						final Transaction savedTransaction = transactionRespository
+								.save(transactionMappedFromSunSimTransaction);
+						log.info("Transaction saved to DB: " + savedTransaction);
+						final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+								.mapTransactionToModuleScanResponse(savedTransaction);
+						return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
 								"SAP application is down or delayed response from SAP", true);
 					}
 				}

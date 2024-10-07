@@ -14,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.sipl.mspvl.dao.entities.Transaction;
-import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.dao.repositories.TransactionSpecification;
 import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.mappers.TransactionMapper;
@@ -27,8 +26,8 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class ReportService {
 
-	@Autowired
-	private TransactionRespository transactionRespository;
+//	@Autowired
+//	private TransactionRespository transactionRespository;
 
 	@Autowired
 	private TransactionSpecification transactionSpecification;
