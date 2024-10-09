@@ -120,6 +120,23 @@ public class TransactionReportDto implements Serializable {
 	@CsvBindByPosition(position = 32)
 	private String rejectionRemark;
 
+	public String getRejectionRemark() {
+		StringBuilder completeRejectionRemark = new StringBuilder();
+
+		if (rejectionRemark != null && !rejectionRemark.isEmpty()) {
+			completeRejectionRemark.append(rejectionRemark);
+		}
+
+		if (tMod1 != null && !tMod1.isEmpty()) {
+			if (completeRejectionRemark.length() > 0) {
+				completeRejectionRemark.append(" ");
+			}
+			completeRejectionRemark.append(tMod1);
+		}
+
+		return completeRejectionRemark.toString();
+	}
+
 	@CsvBindByPosition(position = 33)
 	private String tMod1;
 
@@ -150,7 +167,7 @@ public class TransactionReportDto implements Serializable {
 	@CsvBindByPosition(position = 42)
 	private String shiftMaster;
 
-	@CsvBindByPosition(position = 40)
+	@CsvBindByPosition(position = 43)
 	private Integer modeOfTransaction;
 
 	public String getModeOfTransaction() {
