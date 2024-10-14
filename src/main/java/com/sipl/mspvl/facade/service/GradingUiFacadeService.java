@@ -459,10 +459,10 @@ public class GradingUiFacadeService {
 		String trimmedClassLabelForPowerBin = getPowerBin(originalClassLabelForPowerBin);
 		transactionMappedFromSunSimTransaction.setPowerBin(trimmedClassLabelForPowerBin);
 		log.info("Inserting transaction to DB");
-		log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
+		log.debug("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
 
 		final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
-		log.info("Transaction saved to DB: " + savedTransaction);
+		log.debug("Transaction saved to DB: " + savedTransaction);
 		final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
 				.mapTransactionToModuleScanResponse(savedTransaction);
 		String originalClassLabel = latestSunSimulatorModuleTransaction.getClassLabel();
@@ -489,7 +489,7 @@ public class GradingUiFacadeService {
 			final Transaction failedTransaction = new Transaction();
 			failedTransaction.setBarcode(moduleScanRequest.getModuleSerialNumber());
 			failedTransaction.setUser(new User(moduleScanRequest.getUserId()));
-			failedTransaction.setIsCompleted(true);
+			failedTransaction.setIsCompleted(false);
 			failedTransaction.setIsTableUpdated(false);
 			failedTransaction.setCreationTime(LocalDateTime.now());
 			failedTransaction.setIsReviewed(false);
@@ -499,8 +499,15 @@ public class GradingUiFacadeService {
 			failedTransaction.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
 			failedTransaction.setIsRejected(true);
 			failedTransaction.setIsRfidSet(true);
-			failedTransaction
-					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+//			failedTransaction
+//					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+			if (latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
+				failedTransaction.setSunSimulator(null);
+				
+			} else {
+				failedTransaction.setSunSimulator(
+						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+			}
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
 			final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
@@ -624,8 +631,8 @@ public class GradingUiFacadeService {
 						// String pmaxNotFound = "Module Serial Number not found in this line please
 						// select another line ";
 						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
-						String pmaxNotFound = "PMax value not Found in RFID "
-								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
+						String pmaxNotFound = "PMax value not Found in RFID Please select another line";
+								//+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						ModuleScanResponse savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
 								pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
 
