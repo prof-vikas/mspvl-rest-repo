@@ -90,6 +90,8 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
+		boolean isLoginRequest = request.getRequestURI().equals("/auth/login")
+				&& request.getMethod().equalsIgnoreCase("POST");
 
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
@@ -104,46 +106,48 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 							HttpStatus.REQUEST_TIMEOUT);
 				}
 
-				JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
-						JwtRequest.class);
-				UserInterface userInterface = new UserInterface();
-				if (cachedValue == null) {
-					log.info("getting value from cachedValue" + cachedValue);
-					userInterface.setLogoutTime(LocalDateTime.now());
-					throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
-				} else {
-					log.info("getting value from cachedValue in else " + cachedValue);
-					LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
-					LocalDateTime currentTime = LocalDateTime.now();
-					long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
-					log.info("time difference {}", minutesDifference);
-					log.info("cacheTimeOut {}", sessionTimeOut);
-					if (minutesDifference >= sessionTimeOut) {
-						log.info("Session timeout: {}", minutesDifference);
-						userInterface.setLoginTime(LocalDateTime.now());
-						throw new CustomRuntimeException(
-								"Due to inactivity your session has been expired please relogin",
-								HttpStatus.REQUEST_TIMEOUT);
+				if (!isLoginRequest) {
+					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
+							JwtRequest.class);
+					UserInterface userInterface = new UserInterface();
+					if (cachedValue == null) {
+						log.info("getting value from cachedValue" + cachedValue);
+						userInterface.setLogoutTime(LocalDateTime.now());
+						throw new SessionExpireException("Your session has been expired.", HttpStatus.REQUEST_TIMEOUT);
 					} else {
-						cachedValue.setLastActivityTime(LocalDateTime.now());
-						String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
-						log.info("UserData is {}", userData);
-						// Update the cache with a new timeout
-						redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
-						// redisUserDetailsCacheService.put(uniqueUserId, userData);
-					}
+						log.info("getting value from cachedValue in else " + cachedValue);
+						LocalDateTime lastActivityTime = cachedValue.getLastActivityTime();
+						LocalDateTime currentTime = LocalDateTime.now();
+						long minutesDifference = ChronoUnit.MINUTES.between(lastActivityTime, currentTime);
+						log.info("time difference {}", minutesDifference);
+						log.info("cacheTimeOut {}", sessionTimeOut);
+						if (minutesDifference >= sessionTimeOut) {
+							log.info("Session timeout: {}", minutesDifference);
+							userInterface.setLoginTime(LocalDateTime.now());
+							throw new CustomRuntimeException(
+									"Due to inactivity your session has been expired please relogin",
+									HttpStatus.REQUEST_TIMEOUT);
+						} else {
+							cachedValue.setLastActivityTime(LocalDateTime.now());
+							String userData = incomingMessageParser.parseObjectToJsonString(cachedValue);
+							log.info("UserData is {}", userData);
+							// Update the cache with a new timeout
+							redisUserDetailsCacheService.putWithTimeout(uniqueUserId, userData, sessionValidity);
+							// redisUserDetailsCacheService.put(uniqueUserId, userData);
+						}
 
-					String deviceName = cachedValue.getDeviceNameFromAndroid();
-					if (deviceName != null) {
-						log.info("DeviceName: {}", deviceName);
-						Optional<DeviceMaster> existingDevice = deviceRepository.findByDeviceName(deviceName);
-						if (existingDevice.isPresent()) {
-							DeviceMaster deviceMaster = existingDevice.get();
-							if (deviceMaster.getIsApproved() == null || !deviceMaster.getIsApproved()
-									|| deviceMaster.getIsActive() == null || !deviceMaster.getIsActive()) {
-								throw new DeviceNotApprovedException(
-										"Your device has been rejeted, please contact the admin.",
-										HttpStatus.FORBIDDEN);
+						String deviceName = cachedValue.getDeviceNameFromAndroid();
+						if (deviceName != null) {
+							log.info("DeviceName: {}", deviceName);
+							Optional<DeviceMaster> existingDevice = deviceRepository.findByDeviceName(deviceName);
+							if (existingDevice.isPresent()) {
+								DeviceMaster deviceMaster = existingDevice.get();
+								if (deviceMaster.getIsApproved() == null || !deviceMaster.getIsApproved()
+										|| deviceMaster.getIsActive() == null || !deviceMaster.getIsActive()) {
+									throw new DeviceNotApprovedException(
+											"Your device has been rejeted, please contact the admin.",
+											HttpStatus.FORBIDDEN);
+								}
 							}
 						}
 					}
@@ -171,7 +175,9 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 			} catch (MalformedJwtException e) {
 				log.info("JwtRequestFilter - Invalid jwt", e);
 			}
-		} else {
+		} else
+
+		{
 			log.info("JwtRequestFilter - Jwt token does not begin with Bearer");
 		}
 
