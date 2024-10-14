@@ -567,7 +567,7 @@ public class GradingUiFacadeService {
 									.mapTransactionToModuleScanResponse(savedTransaction);
 							moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
 							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
-									"Barcode Exists", true);
+									"HU already created", true);
 						}
 					} else {
 						final Transaction transactionMappedFromSunSimTransaction = transactionMapper
