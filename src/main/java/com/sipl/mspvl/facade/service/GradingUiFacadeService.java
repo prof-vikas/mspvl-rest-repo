@@ -459,10 +459,10 @@ public class GradingUiFacadeService {
 		String trimmedClassLabelForPowerBin = getPowerBin(originalClassLabelForPowerBin);
 		transactionMappedFromSunSimTransaction.setPowerBin(trimmedClassLabelForPowerBin);
 		log.info("Inserting transaction to DB");
-		log.info("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
+		log.debug("Transaction to be mapped  " + transactionMappedFromSunSimTransaction);
 
 		final Transaction savedTransaction = transactionRespository.save(transactionMappedFromSunSimTransaction);
-		log.info("Transaction saved to DB: " + savedTransaction);
+		log.debug("Transaction saved to DB: " + savedTransaction);
 		final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
 				.mapTransactionToModuleScanResponse(savedTransaction);
 		String originalClassLabel = latestSunSimulatorModuleTransaction.getClassLabel();
@@ -505,6 +505,16 @@ public class GradingUiFacadeService {
 				failedTransaction.setSunSimulator(
 						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
 				failedTransaction.setIsCompleted(true);
+			}
+//			failedTransaction
+//					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+			if (latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
+				failedTransaction.setSunSimulator(null);
+				
+			} else {
+				failedTransaction.setSunSimulator(
+						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
+>>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 			}
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
@@ -632,7 +642,11 @@ public class GradingUiFacadeService {
 						// select another line ";
 						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						String pmaxNotFound = "PMax value not Found in RFID Please select another line";
+<<<<<<< src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 //								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
+=======
+								//+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
+>>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 						ModuleScanResponse savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
 								pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
 

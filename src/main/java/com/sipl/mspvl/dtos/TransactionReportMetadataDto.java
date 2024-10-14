@@ -1,6 +1,7 @@
 package com.sipl.mspvl.dtos;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -53,4 +54,5 @@ public class TransactionReportMetadataDto implements Serializable{
 	private String lineName;
 	private String userId;
 	private Integer modeOfTransaction;
+	private LocalDateTime offlineGradingTime;
 }
