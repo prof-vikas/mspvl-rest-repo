@@ -81,7 +81,7 @@ public class SolarRFIDValidator implements IPreSunSimValidator {
 							|| !validatePmaxDetails(rfidModuleTransaction.getPMax(),pMax)) {
 						if (rejectionRemark.length() == 0) {
 							rejectionRemark.append("Invalid Pmax Value Coming from Sunsimulator " + pMax
-									+ "\n Invalid Pmax Value Coming from RFID " + gradingUiFacadeService
+									+ " Invalid Pmax Value Coming from RFID " + gradingUiFacadeService
 											.convertSunSimulatorPmaxValueToTwoDecimal(rfidModuleTransaction.getPMax()));
 						} else {
 							rejectionRemark.append(" & " + sunSimulator.getServerName());
