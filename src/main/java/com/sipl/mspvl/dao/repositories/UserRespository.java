@@ -21,7 +21,7 @@ public interface UserRespository extends CrudRepository<User, Integer> {
 	@Query("select u from User u where u.id=?1 and u.active =true")
 	Optional<User> findById(Integer id);
 
-	@Query("select u from User u where u.userId=?1")
+	@Query("select u from User u where u.userId=?1 and u.active =true")
 	User findByUserId(String userId);
 
 	@Query("select u from User u where u.userId=?1")
