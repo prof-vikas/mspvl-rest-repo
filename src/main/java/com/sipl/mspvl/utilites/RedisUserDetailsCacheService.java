@@ -156,4 +156,13 @@ public class RedisUserDetailsCacheService {
 	public Long getExpire(String key) {
 		return redisTemplateForToken.getExpire(key, TimeUnit.SECONDS);
 	}
+
+	public void deleteFromCache(String key) {
+		redisTemplateForToken.delete(key);
+		String blockedKey = "Blocked_" + key;
+		redisTemplateForToken.delete(blockedKey);
+		String userCacheKey = "Blocked_" +projectName + key;
+		redisTemplateForToken.delete(projectName+userCacheKey);
+		log.info("Cleared session data and block key for user: {}", key);
+	}
 }

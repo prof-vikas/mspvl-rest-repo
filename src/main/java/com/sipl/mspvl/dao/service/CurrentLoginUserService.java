@@ -9,8 +9,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import com.sipl.msel.dao.service.logedInUserApiResponse;
+import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.exception.SelfBlockException;
 import com.sipl.mspvl.response.CurrentLoginUserApiResponse;
+import com.sipl.mspvl.response.LoggedInUsers;
 import com.sipl.mspvl.utilites.RedisUserDetailsCacheService;
 
 import lombok.extern.slf4j.Slf4j;
@@ -27,13 +30,16 @@ public class CurrentLoginUserService {
 
 	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
-
+	@Autowired
+	private UserRespository userRespository;
+	
 	public CurrentLoginUserApiResponse getAllCurrentLoginUser() {
 		try {
 			log.info("Calling Get all Current login user");
 			List<String> loggedInUsers = redisUserDetailsCacheService.getLoggedInUsers();
+			fetchLoggedInUserDetails(loggedInUsers);
 			CurrentLoginUserApiResponse response = new CurrentLoginUserApiResponse();
-			response.setLoggedInUsers(loggedInUsers);
+			// .loggedInUsers..setLoggedInUsers(loggedInUsers);
 			return new CurrentLoginUserApiResponse(loggedInUsers, HttpStatus.OK, "Get all current login users", false);
 		} catch (final Exception e) {
 			log.error("Exception while Calling Current login user: ", e);
@@ -41,6 +47,11 @@ public class CurrentLoginUserService {
 		log.info("Returning error response due to exception");
 		return new CurrentLoginUserApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR,
 				"Error while Geting current login users", true);
+	}
+
+	private List<LoggedInUsers> fetchLoggedInUserDetails(List<String> loggedInUsers) {
+		// TODO Auto-generated method stub
+		return loggedInUsers.stream().map(userRespository::findUserBfindUserByUsernameyUsername);
 	}
 
 	public CurrentLoginUserApiResponse deleteFromCache(String userId) {

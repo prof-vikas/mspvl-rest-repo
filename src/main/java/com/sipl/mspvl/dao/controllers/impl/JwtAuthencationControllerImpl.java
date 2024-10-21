@@ -55,8 +55,8 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	@Autowired
 	private UserMapper userMapper;
 
-	@Value("${session.timeout}")
-	private long cachedTagExpiryTimeout;
+//	@Value("${session.timeout}")
+//	private long cachedTagExpiryTimeout;
 
 	@Value("${maxWrongPasswordAttempts}")
 	private Long maxWrongPasswordAttempts;

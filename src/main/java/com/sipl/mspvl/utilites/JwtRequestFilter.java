@@ -90,8 +90,10 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
-		boolean isLoginRequest = request.getRequestURI().equals("/auth/login")
-				&& request.getMethod().equalsIgnoreCase("POST");
+
+		HttpServletRequest httpRequest = (HttpServletRequest) request;
+		boolean isLoginRequest = httpRequest.getRequestURI().equals("/api/v1/auth/login")
+				&& httpRequest.getMethod().equalsIgnoreCase("POST");
 
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
@@ -99,14 +101,19 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 				username = this.jwtTokenHelper.getUsernameFromToken(token);
 				uniqueUserId = projectName + username;
 				log.info("uniqueUserId from jwt request: " + uniqueUserId);
-				if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
-					response.setStatus(HttpStatus.FORBIDDEN.value());
-					throw new UserBlockedException(
-							"You are blocked, please contact the admin or try logging in after some time.",
-							HttpStatus.REQUEST_TIMEOUT);
-				}
 
-				if (!isLoginRequest) {
+				 if (isLoginRequest) {
+	                // Clear any existing session-related data or messages in Redis
+	                redisUserDetailsCacheService.deleteFromCache(uniqueUserId);
+	                log.info("Cleared existing session data for uniqueUserId: {}", uniqueUserId);
+	            } else {
+					if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
+						response.setStatus(HttpStatus.FORBIDDEN.value());
+						throw new UserBlockedException(
+								"You are blocked, please contact the admin or try logging in after some time.",
+								HttpStatus.REQUEST_TIMEOUT);
+					}
+
 					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
 							JwtRequest.class);
 					UserInterface userInterface = new UserInterface();
