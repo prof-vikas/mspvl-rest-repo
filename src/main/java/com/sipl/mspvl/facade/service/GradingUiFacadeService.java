@@ -133,6 +133,9 @@ public class GradingUiFacadeService {
 	@Value("${rfid.flag}")
 	private boolean rfid_flag;
 
+	@Value("${test.mock.api}")
+	private boolean mockApi;
+
 	@Value("${isTechnologyWattageThresholdFlag}")
 	private boolean isTechnologyWattageThresholdFlag;
 
@@ -510,11 +513,10 @@ public class GradingUiFacadeService {
 //					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
 			if (latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
 				failedTransaction.setSunSimulator(null);
-				
+
 			} else {
 				failedTransaction.setSunSimulator(
 						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
->>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 			}
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
@@ -642,11 +644,8 @@ public class GradingUiFacadeService {
 						// select another line ";
 						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						String pmaxNotFound = "PMax value not Found in RFID Please select another line";
-<<<<<<< src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 //								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
-=======
-								//+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
->>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
+						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						ModuleScanResponse savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
 								pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
 
@@ -690,13 +689,17 @@ public class GradingUiFacadeService {
 			factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
 			factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
 			// RestTemplate restTemplate = new RestTemplate();
-			restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-			String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			if (mockApi == false) {
+				restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
+				String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			}
+			else {
+				String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			}
 			log.info(sapCallingURL);
 			log.info("Registering Interface Information");
-			sapInterface = new SAPInterface();
+			sapInterface.setRequestUrl(sapCallingURL);
 			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-			sapInterface.setRequestId(generateRequestIdForSAP("SE"));
 			log.info("Getting response from SAP");
 			ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 					SAPApiResponse.class);
@@ -707,20 +710,20 @@ public class GradingUiFacadeService {
 				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
 				sapInterface.setResponseTimestamp(LocalDateTime.now());
 				sapInterface.setStatus(RequestStatus.SUCCESSFUL);
+				sapInterfaceRepository.save(sapInterface);
 				return apiResponse.getBody();
 			} else {
 				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
 				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
 				sapInterface.setResponseTimestamp(LocalDateTime.now());
 				sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-				return null;
 			}
 		} catch (ConstraintViolationException cve) {
 			log.error("Validation error: {}", cve.getMessage());
 			log.error("ConstraintViolationException occurred: {}", cve);
 			handleExceptionForSap(sapInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
 					ErrorStatusCodes.VALIDATION_ERROR);
-			return null;
+			sapInterface = registerInterfaceInformationForSAP(sapInterface);
 		} catch (DataIntegrityViolationException dive) {
 			log.error("Data integrity violation: {}", dive.getMessage());
 			log.error("DataIntegrityViolationException occurred: {}", dive);
@@ -728,7 +731,6 @@ public class GradingUiFacadeService {
 					ErrorStatusCodes.UNIQUE_KEY_ERROR);
 			sapInterface.setRequestId(null);
 			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-			return null;
 		} catch (RestClientException ve) {
 			log.error("SAP API Not Reachable: {}", ve.getMessage());
 			log.error("RestClientException occurred: {}", ve);
@@ -737,9 +739,10 @@ public class GradingUiFacadeService {
 			sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(ve));
 			sapInterface.setResponseTimestamp(LocalDateTime.now());
 			sapInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
-
-			return null;
+			sapInterface = registerInterfaceInformationForSAP(sapInterface);
 		}
+		sapInterfaceRepository.save(sapInterface);
+		return null;
 	}
 
 	private InterfaceApiResponse handleExceptionForSap(SAPInterface simulatorInterface,
@@ -777,13 +780,12 @@ public class GradingUiFacadeService {
 
 	private SAPInterface registerInterfaceInformationForSAP(SAPInterface sapInterface) {
 		log.info("Registering Interface Information");
-		SAPInterface sapInterface1 = new SAPInterface();
-		sapInterface1.setRequestUrl(spresponse);
-		sapInterface1.setRequestObject(conversionUtil.getObjectAsJsonString(sapInterface));
-		sapInterface1.setStatus(RequestStatus.REQUEST_RECEIVED);
-		sapInterface1.setClassName(this.getClass().getSimpleName());
-		setAuditFieldsForSAP(sapInterface1);
-		return sapInterfaceRepository.save(sapInterface1);
+		sapInterface.setRequestObject(conversionUtil.getObjectAsJsonString(sapInterface.getRequestUrl()));
+		sapInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
+		sapInterface.setClassName(this.getClass().getSimpleName());
+		sapInterface.setRequestId(generateRequestIdForSAP("SE"));
+		setAuditFieldsForSAP(sapInterface);
+		return sapInterfaceRepository.save(sapInterface);
 	}
 
 	private void setAuditFieldsForSAP(SAPInterface sapInterface) {
