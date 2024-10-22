@@ -102,7 +102,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 				if (redisUserDetailsCacheService.isUserBlocked(uniqueUserId)) {
 					response.setStatus(HttpStatus.FORBIDDEN.value());
 					throw new UserBlockedException(
-							"You are blocked, please contact the admin or try logging in after some time.",
+							"You are logout by the admin, please contact the admin",
 							HttpStatus.REQUEST_TIMEOUT);
 				}
 

@@ -689,12 +689,14 @@ public class GradingUiFacadeService {
 			factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
 			factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
 			// RestTemplate restTemplate = new RestTemplate();
+			String sapCallingURL;
 			if (mockApi == false) {
 				restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-				String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+				 sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
 			}
 			else {
-				String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+				 //sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+				sapCallingURL="https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/" + barcode;
 			}
 			log.info(sapCallingURL);
 			log.info("Registering Interface Information");
@@ -717,6 +719,8 @@ public class GradingUiFacadeService {
 				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
 				sapInterface.setResponseTimestamp(LocalDateTime.now());
 				sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
+				sapInterfaceRepository.save(sapInterface);
+				return apiResponse.getBody();
 			}
 		} catch (ConstraintViolationException cve) {
 			log.error("Validation error: {}", cve.getMessage());

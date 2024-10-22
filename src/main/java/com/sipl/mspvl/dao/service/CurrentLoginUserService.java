@@ -79,7 +79,7 @@ public class CurrentLoginUserService {
 			return new CurrentLoginUserApiResponse(null, HttpStatus.OK,
 					"User " + userId + " has been blocked and logged out", true);
 		} catch (SelfBlockException e) {
-			return new CurrentLoginUserApiResponse(null, HttpStatus.FORBIDDEN, e.getMessage(), false);
+			return new CurrentLoginUserApiResponse(null, HttpStatus.FORBIDDEN, e.getMessage(), true);
 		}
 	}
 }
