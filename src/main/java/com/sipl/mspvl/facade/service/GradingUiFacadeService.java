@@ -212,12 +212,6 @@ public class GradingUiFacadeService {
 		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();
 		SunSimulatorErrorLogs errorLogEntity = new SunSimulatorErrorLogs();
 		log.info("Registering Interface Information");
-		sunSimulatorInterface = new SunSimulatorInterface();
-		sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
-
-		moduleScanRequest.setRequestId(generateRequestId("SE"));
-		sunSimulatorInterface.setRequestId(moduleScanRequest.getRequestId());
-		sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));
 		log.info("Validating Request Dto");
 		validationUtils.validateDto(moduleScanRequest);
 		log.info("Getting Sun Simulator Details from SP");
@@ -228,25 +222,33 @@ public class GradingUiFacadeService {
 					log.info("Calling stored procedure with ModuleSerialNumber: "
 							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
 							+ sunSimulator.getServerName());
+					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
+							+ sunSimulator.getServerName();
 					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
 							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
 									sunSimulator.getServerName());
+					sunSimulatorInterface.setRequestUrl(spRestUrl);
+					sunSimulatorInterface.setRequestId(generateRequestId("SE"));
+					sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));
+					sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
 					log.info("Response from SP: " + sunSimulatorModuleTransaction);
 					if (null != sunSimulatorModuleTransaction) {
 						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
 						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
 						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
-
 						log.info(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
-
 						sunSimulatorInterface
 								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
 						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
 						sunSimulatorInterface.setStatus(RequestStatus.SUCCESSFUL);
-						sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
+					} else {
+						sunSimulatorInterface
+								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
+						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
+						sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
 					}
-
+					sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
 				} else {
 					listOfOfflineSunSimulators.add(sunSimulator.getName());
 					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
@@ -267,7 +269,6 @@ public class GradingUiFacadeService {
 				handleException(sunSimulatorInterface, errorLogEntity, dive, HttpStatus.INTERNAL_SERVER_ERROR,
 						ErrorStatusCodes.UNIQUE_KEY_ERROR);
 				sunSimulatorInterface.setRequestId(null);
-				sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
 				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
 				sunSimulatorInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
 				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
@@ -311,11 +312,8 @@ public class GradingUiFacadeService {
 
 	}
 
-	private SunSimulatorInterface registerInterfaceInformation(SunSimulatorInterface sunSimulatorInterface2) {
+	private SunSimulatorInterface registerInterfaceInformation(SunSimulatorInterface sunSimulatorInterface) {
 		log.info("Registering Interface Information");
-		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();
-		sunSimulatorInterface.setRequestUrl(spresponse);
-		sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(sunSimulatorInterface2));
 		sunSimulatorInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
 		sunSimulatorInterface.setClassName(this.getClass().getSimpleName());
 		setAuditFields(sunSimulatorInterface);
