@@ -578,14 +578,19 @@ public class GradingUiFacadeService {
 							transactionMappedFromSunSimTransaction.setRejectionRemark("HU is already assigned ");
 							transactionMappedFromSunSimTransaction
 									.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-							final Transaction savedTransaction = transactionRespository
-									.save(transactionMappedFromSunSimTransaction);
-							log.info("Transaction saved to DB: " + savedTransaction);
-							final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-									.mapTransactionToModuleScanResponse(savedTransaction);
-							moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
-									"HU already created", true);
+							if (moduleScanRequest.getModeOfTransaction()
+									.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
+								final Transaction savedTransaction = transactionRespository
+										.save(transactionMappedFromSunSimTransaction);
+								log.info("Transaction saved to DB: " + savedTransaction);
+								final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+										.mapTransactionToModuleScanResponse(savedTransaction);
+								moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
+								return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
+										"HU already created", true);
+							}
+							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "HU already created",
+									true);
 						}
 					} else {
 						final Transaction transactionMappedFromSunSimTransaction = transactionMapper
@@ -608,12 +613,17 @@ public class GradingUiFacadeService {
 								.setRejectionRemark("SAP application is down or delayed response from SAP");
 						transactionMappedFromSunSimTransaction
 								.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-						final Transaction savedTransaction = transactionRespository
-								.save(transactionMappedFromSunSimTransaction);
-						log.info("Transaction saved to DB: " + savedTransaction);
-						final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-								.mapTransactionToModuleScanResponse(savedTransaction);
-						return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
+						if (moduleScanRequest.getModeOfTransaction()
+								.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
+							final Transaction savedTransaction = transactionRespository
+									.save(transactionMappedFromSunSimTransaction);
+							log.info("Transaction saved to DB: " + savedTransaction);
+							final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+									.mapTransactionToModuleScanResponse(savedTransaction);
+							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
+									"SAP application is down or delayed response from SAP", true);
+						}
+						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
 								"SAP application is down or delayed response from SAP", true);
 					}
 				}
@@ -692,11 +702,11 @@ public class GradingUiFacadeService {
 			String sapCallingURL;
 			if (mockApi == false) {
 				restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-				 sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
-			}
-			else {
-				 //sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
-				sapCallingURL="https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/" + barcode;
+				sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			} else {
+				// sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+				sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/"
+						+ barcode;
 			}
 			log.info(sapCallingURL);
 			log.info("Registering Interface Information");

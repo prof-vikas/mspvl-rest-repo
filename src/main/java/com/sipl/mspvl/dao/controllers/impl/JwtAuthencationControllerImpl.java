@@ -128,7 +128,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					}
 				}
 				String token = jwtTokenHelper.generateToken(userDetails);
-				updateRequestSession(request, user);
+
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -148,6 +148,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							deviceRepository.save(deviceMaster);
 
 							storeUserSession(userDetails.getUsername(), request);
+							updateRequestSessionForAndroid(request, user, deviceMaster.getDeviceName());
 							userDto.setDeviceName(deviceMaster.getDeviceName());
 							userDto.setPassword(null);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
@@ -175,6 +176,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 						}
 					}
 				}
+				updateRequestSession(request, user);
 				storeUserSession(userDetails.getUsername(), request);
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
@@ -187,6 +189,18 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			return new JwtAuthResponse(null, null, "Exception " + e.getMessage(), HttpStatus.UNAUTHORIZED, true);
 		}
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+	}
+
+	private void updateRequestSessionForAndroid(JwtRequest request, User user, String deviceName) {
+		UserInterface userInterface = new UserInterface();
+		LocalDateTime now = LocalDateTime.now();
+		request.setLastActivityTime(now);
+		userInterface.setLoginTime(now);
+		userInterface.setUser(user);
+		userInterface.setDeviceName(deviceName);
+		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
+		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
+		userInterfaceRepository.save(userInterface);
 	}
 
 	private void updateRequestSession(JwtRequest request, User user) {
