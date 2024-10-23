@@ -16,8 +16,6 @@ public interface UserInterfaceRepository extends CrudRepository<UserInterface, I
 	  @Query("SELECT u FROM UserInterface u WHERE u.user.name = ?1 ORDER BY u.loginTime DESC")
 	  List<UserInterface> findLatestByUserName(String userId, Pageable pageable);
 
-	  @Query("SELECT ui FROM UserInterface ui WHERE ui.deviceName = :deviceName ORDER BY u.loginTime DESC")
+	  @Query(nativeQuery = true,value="SELECT TOP(1) * FROM [dbo].[user_interface] u WHERE deviceName=?1 ORDER BY login_time DESC")
 	  Optional<UserInterface> findByDeviceName(@Param("deviceName") String deviceName);
-
-
 }

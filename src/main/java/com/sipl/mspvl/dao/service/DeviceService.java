@@ -29,6 +29,7 @@ public class DeviceService {
 
 	@Autowired
 	private UserInterfaceRepository userInterfaceRepository;
+
 	public DeviceApiResponse approved(DeviceDto deviceDto) {
 		log.info("In a Device approved endpoint");
 		try {
@@ -61,27 +62,29 @@ public class DeviceService {
 //				final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null,
 //						deviceMasterMapper.mapDeviceMasterDtosToDeviceMasters(deviceMasterList), HttpStatus.FOUND,
 //						"Device list found", true);
-				
+
 //				log.debug("Sending Device getAllDevice response: {}", deviceApiResponse);
 //				return deviceApiResponse;
-				
-				  List<DeviceDto> deviceMasterDtos = deviceMasterMapper.mapDeviceMasterDtosToDeviceMasters(deviceMasterList);
 
-		            // Fetch userId for each device based on deviceName from UserInterface
-		            for (DeviceDto deviceMasterDto : deviceMasterDtos) {
-		                String deviceName = deviceMasterDto.getDeviceName();
-		                Optional<UserInterface> userInterfaceOptional = userInterfaceRepository.findByDeviceName(deviceName);
-		                if (userInterfaceOptional.isPresent()) {
-		                    UserInterface userInterface = userInterfaceOptional.get();
-		                    Integer userId = userInterface.getUser().getId();
-		                    deviceMasterDto.setUserId(userId);
-		                } else {
-		                    log.info("No user found for deviceName: {}", deviceName);
-		                }
-		            }
+				List<DeviceDto> deviceMasterDtos = deviceMasterMapper
+						.mapDeviceMasterDtosToDeviceMasters(deviceMasterList);
 
-		            final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null, deviceMasterDtos, HttpStatus.FOUND,
-		                    "Device list found", true);
+				// Fetch userId for each device based on deviceName from UserInterface
+				for (DeviceDto deviceMasterDto : deviceMasterDtos) {
+					String deviceName = deviceMasterDto.getDeviceName();
+					Optional<UserInterface> userInterfaceOptional = userInterfaceRepository
+							.findByDeviceName(deviceName);
+					if (userInterfaceOptional.isPresent()) {
+						UserInterface userInterface = userInterfaceOptional.get();
+						String userName = userInterface.getUser().getName();
+						deviceMasterDto.setUserName(userName);
+						deviceMasterDto.setUserId(userInterface.getUser().getId());
+					} else {
+						log.info("No user found for deviceName: {}", deviceName);
+					}
+				}
+				return new DeviceApiResponse(null, deviceMasterDtos,
+						HttpStatus.FOUND, "Device list found", false);
 			} else {
 				log.info("Sending Device getAllDevice response: no records found");
 				return new DeviceApiResponse(null, null, HttpStatus.NOT_FOUND, "Device list Not found", true);
@@ -93,5 +96,4 @@ public class DeviceService {
 		}
 		return new DeviceApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
-
 }
