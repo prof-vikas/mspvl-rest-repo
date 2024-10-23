@@ -133,6 +133,9 @@ public class GradingUiFacadeService {
 	@Value("${rfid.flag}")
 	private boolean rfid_flag;
 
+	@Value("${test.mock.api}")
+	private boolean mockApi;
+
 	@Value("${isTechnologyWattageThresholdFlag}")
 	private boolean isTechnologyWattageThresholdFlag;
 
@@ -209,12 +212,6 @@ public class GradingUiFacadeService {
 		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();
 		SunSimulatorErrorLogs errorLogEntity = new SunSimulatorErrorLogs();
 		log.info("Registering Interface Information");
-		sunSimulatorInterface = new SunSimulatorInterface();
-		sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
-
-		moduleScanRequest.setRequestId(generateRequestId("SE"));
-		sunSimulatorInterface.setRequestId(moduleScanRequest.getRequestId());
-		sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));
 		log.info("Validating Request Dto");
 		validationUtils.validateDto(moduleScanRequest);
 		log.info("Getting Sun Simulator Details from SP");
@@ -225,25 +222,33 @@ public class GradingUiFacadeService {
 					log.info("Calling stored procedure with ModuleSerialNumber: "
 							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
 							+ sunSimulator.getServerName());
+					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
+							+ sunSimulator.getServerName();
 					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
 							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
 									sunSimulator.getServerName());
+					sunSimulatorInterface.setRequestUrl(spRestUrl);
+					sunSimulatorInterface.setRequestId(generateRequestId("SE"));
+					sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));
+					sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
 					log.info("Response from SP: " + sunSimulatorModuleTransaction);
 					if (null != sunSimulatorModuleTransaction) {
 						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
 						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
 						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
-
 						log.info(
 								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
-
 						sunSimulatorInterface
 								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
 						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
 						sunSimulatorInterface.setStatus(RequestStatus.SUCCESSFUL);
-						sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
+					} else {
+						sunSimulatorInterface
+								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
+						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
+						sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
 					}
-
+					sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
 				} else {
 					listOfOfflineSunSimulators.add(sunSimulator.getName());
 					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
@@ -264,7 +269,6 @@ public class GradingUiFacadeService {
 				handleException(sunSimulatorInterface, errorLogEntity, dive, HttpStatus.INTERNAL_SERVER_ERROR,
 						ErrorStatusCodes.UNIQUE_KEY_ERROR);
 				sunSimulatorInterface.setRequestId(null);
-				sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
 				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
 				sunSimulatorInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
 				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
@@ -308,11 +312,8 @@ public class GradingUiFacadeService {
 
 	}
 
-	private SunSimulatorInterface registerInterfaceInformation(SunSimulatorInterface sunSimulatorInterface2) {
+	private SunSimulatorInterface registerInterfaceInformation(SunSimulatorInterface sunSimulatorInterface) {
 		log.info("Registering Interface Information");
-		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();
-		sunSimulatorInterface.setRequestUrl(spresponse);
-		sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(sunSimulatorInterface2));
 		sunSimulatorInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
 		sunSimulatorInterface.setClassName(this.getClass().getSimpleName());
 		setAuditFields(sunSimulatorInterface);
@@ -510,11 +511,10 @@ public class GradingUiFacadeService {
 //					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
 			if (latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
 				failedTransaction.setSunSimulator(null);
-				
+
 			} else {
 				failedTransaction.setSunSimulator(
 						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
->>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 			}
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
@@ -576,14 +576,19 @@ public class GradingUiFacadeService {
 							transactionMappedFromSunSimTransaction.setRejectionRemark("HU is already assigned ");
 							transactionMappedFromSunSimTransaction
 									.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-							final Transaction savedTransaction = transactionRespository
-									.save(transactionMappedFromSunSimTransaction);
-							log.info("Transaction saved to DB: " + savedTransaction);
-							final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-									.mapTransactionToModuleScanResponse(savedTransaction);
-							moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
-									"HU already created", true);
+							if (moduleScanRequest.getModeOfTransaction()
+									.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
+								final Transaction savedTransaction = transactionRespository
+										.save(transactionMappedFromSunSimTransaction);
+								log.info("Transaction saved to DB: " + savedTransaction);
+								final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+										.mapTransactionToModuleScanResponse(savedTransaction);
+								moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
+								return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
+										"HU already created", true);
+							}
+							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "HU already created",
+									true);
 						}
 					} else {
 						final Transaction transactionMappedFromSunSimTransaction = transactionMapper
@@ -606,12 +611,17 @@ public class GradingUiFacadeService {
 								.setRejectionRemark("SAP application is down or delayed response from SAP");
 						transactionMappedFromSunSimTransaction
 								.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-						final Transaction savedTransaction = transactionRespository
-								.save(transactionMappedFromSunSimTransaction);
-						log.info("Transaction saved to DB: " + savedTransaction);
-						final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-								.mapTransactionToModuleScanResponse(savedTransaction);
-						return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
+						if (moduleScanRequest.getModeOfTransaction()
+								.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
+							final Transaction savedTransaction = transactionRespository
+									.save(transactionMappedFromSunSimTransaction);
+							log.info("Transaction saved to DB: " + savedTransaction);
+							final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
+									.mapTransactionToModuleScanResponse(savedTransaction);
+							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
+									"SAP application is down or delayed response from SAP", true);
+						}
+						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
 								"SAP application is down or delayed response from SAP", true);
 					}
 				}
@@ -642,11 +652,8 @@ public class GradingUiFacadeService {
 						// select another line ";
 						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						String pmaxNotFound = "PMax value not Found in RFID Please select another line";
-<<<<<<< src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
 //								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
-=======
-								//+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
->>>>>>> src/main/java/com/sipl/mspvl/facade/service/GradingUiFacadeService.java
+						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
 						ModuleScanResponse savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
 								pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
 
@@ -690,13 +697,19 @@ public class GradingUiFacadeService {
 			factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
 			factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
 			// RestTemplate restTemplate = new RestTemplate();
-			restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-			String sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			String sapCallingURL;
+			if (mockApi == false) {
+				restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
+				sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+			} else {
+				// sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
+				sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/"
+						+ barcode;
+			}
 			log.info(sapCallingURL);
 			log.info("Registering Interface Information");
-			sapInterface = new SAPInterface();
+			sapInterface.setRequestUrl(sapCallingURL);
 			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-			sapInterface.setRequestId(generateRequestIdForSAP("SE"));
 			log.info("Getting response from SAP");
 			ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
 					SAPApiResponse.class);
@@ -707,20 +720,22 @@ public class GradingUiFacadeService {
 				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
 				sapInterface.setResponseTimestamp(LocalDateTime.now());
 				sapInterface.setStatus(RequestStatus.SUCCESSFUL);
+				sapInterfaceRepository.save(sapInterface);
 				return apiResponse.getBody();
 			} else {
 				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
 				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
 				sapInterface.setResponseTimestamp(LocalDateTime.now());
 				sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-				return null;
+				sapInterfaceRepository.save(sapInterface);
+				return apiResponse.getBody();
 			}
 		} catch (ConstraintViolationException cve) {
 			log.error("Validation error: {}", cve.getMessage());
 			log.error("ConstraintViolationException occurred: {}", cve);
 			handleExceptionForSap(sapInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
 					ErrorStatusCodes.VALIDATION_ERROR);
-			return null;
+			sapInterface = registerInterfaceInformationForSAP(sapInterface);
 		} catch (DataIntegrityViolationException dive) {
 			log.error("Data integrity violation: {}", dive.getMessage());
 			log.error("DataIntegrityViolationException occurred: {}", dive);
@@ -728,7 +743,6 @@ public class GradingUiFacadeService {
 					ErrorStatusCodes.UNIQUE_KEY_ERROR);
 			sapInterface.setRequestId(null);
 			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-			return null;
 		} catch (RestClientException ve) {
 			log.error("SAP API Not Reachable: {}", ve.getMessage());
 			log.error("RestClientException occurred: {}", ve);
@@ -737,9 +751,10 @@ public class GradingUiFacadeService {
 			sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(ve));
 			sapInterface.setResponseTimestamp(LocalDateTime.now());
 			sapInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
-
-			return null;
+			sapInterface = registerInterfaceInformationForSAP(sapInterface);
 		}
+		sapInterfaceRepository.save(sapInterface);
+		return null;
 	}
 
 	private InterfaceApiResponse handleExceptionForSap(SAPInterface simulatorInterface,
@@ -777,13 +792,12 @@ public class GradingUiFacadeService {
 
 	private SAPInterface registerInterfaceInformationForSAP(SAPInterface sapInterface) {
 		log.info("Registering Interface Information");
-		SAPInterface sapInterface1 = new SAPInterface();
-		sapInterface1.setRequestUrl(spresponse);
-		sapInterface1.setRequestObject(conversionUtil.getObjectAsJsonString(sapInterface));
-		sapInterface1.setStatus(RequestStatus.REQUEST_RECEIVED);
-		sapInterface1.setClassName(this.getClass().getSimpleName());
-		setAuditFieldsForSAP(sapInterface1);
-		return sapInterfaceRepository.save(sapInterface1);
+		sapInterface.setRequestObject(conversionUtil.getObjectAsJsonString(sapInterface.getRequestUrl()));
+		sapInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
+		sapInterface.setClassName(this.getClass().getSimpleName());
+		sapInterface.setRequestId(generateRequestIdForSAP("SE"));
+		setAuditFieldsForSAP(sapInterface);
+		return sapInterfaceRepository.save(sapInterface);
 	}
 
 	private void setAuditFieldsForSAP(SAPInterface sapInterface) {

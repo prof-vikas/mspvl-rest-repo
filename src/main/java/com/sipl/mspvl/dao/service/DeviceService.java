@@ -8,7 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.sipl.mspvl.dao.entities.DeviceMaster;
+import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
+import com.sipl.mspvl.dao.repositories.UserInterfaceRepository;
 import com.sipl.mspvl.dtos.DeviceDto;
 import com.sipl.mspvl.mappers.DeviceMasterMapper;
 import com.sipl.mspvl.response.DeviceApiResponse;
@@ -24,6 +26,9 @@ public class DeviceService {
 
 	@Autowired
 	private DeviceMasterMapper deviceMasterMapper;
+
+	@Autowired
+	private UserInterfaceRepository userInterfaceRepository;
 
 	public DeviceApiResponse approved(DeviceDto deviceDto) {
 		log.info("In a Device approved endpoint");
@@ -54,11 +59,32 @@ public class DeviceService {
 			final List<DeviceMaster> deviceMasterList = (List<DeviceMaster>) deviceRepository.findAll();
 			if (!deviceMasterList.isEmpty()) {
 				log.info("Get All Device List");
-				final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null,
-						deviceMasterMapper.mapDeviceMasterDtosToDeviceMasters(deviceMasterList), HttpStatus.FOUND,
-						"Device list found", true);
-				log.debug("Sending Device getAllDevice response: {}", deviceApiResponse);
-				return deviceApiResponse;
+//				final DeviceApiResponse deviceApiResponse = new DeviceApiResponse(null,
+//						deviceMasterMapper.mapDeviceMasterDtosToDeviceMasters(deviceMasterList), HttpStatus.FOUND,
+//						"Device list found", true);
+
+//				log.debug("Sending Device getAllDevice response: {}", deviceApiResponse);
+//				return deviceApiResponse;
+
+				List<DeviceDto> deviceMasterDtos = deviceMasterMapper
+						.mapDeviceMasterDtosToDeviceMasters(deviceMasterList);
+
+				// Fetch userId for each device based on deviceName from UserInterface
+				for (DeviceDto deviceMasterDto : deviceMasterDtos) {
+					String deviceName = deviceMasterDto.getDeviceName();
+					Optional<UserInterface> userInterfaceOptional = userInterfaceRepository
+							.findByDeviceName(deviceName);
+					if (userInterfaceOptional.isPresent()) {
+						UserInterface userInterface = userInterfaceOptional.get();
+						String userName = userInterface.getUser().getName();
+						deviceMasterDto.setUserName(userName);
+						deviceMasterDto.setUserId(userInterface.getUser().getId());
+					} else {
+						log.info("No user found for deviceName: {}", deviceName);
+					}
+				}
+				return new DeviceApiResponse(null, deviceMasterDtos,
+						HttpStatus.FOUND, "Device list found", false);
 			} else {
 				log.info("Sending Device getAllDevice response: no records found");
 				return new DeviceApiResponse(null, null, HttpStatus.NOT_FOUND, "Device list Not found", true);
@@ -70,5 +96,4 @@ public class DeviceService {
 		}
 		return new DeviceApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
-
 }

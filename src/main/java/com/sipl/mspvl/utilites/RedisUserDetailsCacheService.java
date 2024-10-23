@@ -57,17 +57,21 @@ public class RedisUserDetailsCacheService {
 			throw new SelfBlockException("You don't have access to block yourself.", HttpStatus.FORBIDDEN);
 		}
 
-		String blockedKey = "Blocked_" + key;
-		valueOperations.set(blockedKey, key);
-		log.info("Blocked key {} has been set for user {}.", blockedKey, key);
+		//String blockedKey = "Blocked_" + key;
+		//valueOperations.set(blockedKey, key);
+//		redisTemplateForToken.delete(key);
+		log.info("Logout key {} has been set for user {}.", key);
 
 		Boolean isDeleted = valueOperations.getOperations().delete(key);
+		log.info("Logout key {} has been set for user {}.", key);
 		if (isDeleted != null && isDeleted) {
-			log.info("User {} has been blocked and their session data has been removed from cache.", key);
+			log.info("User {} has been Logout and their session data has been removed from cache.", key);
 		} else {
 			log.warn("Failed to remove session data for user {} from cache.", key);
 		}
 	}
+	
+	
 
 	public void putWithTimeout(String key, String value, long timeoutMinutes) {
 		redisTemplateForToken.opsForValue().set(key, value, timeoutMinutes, TimeUnit.SECONDS);
