@@ -640,6 +640,7 @@ public class GradingUiFacadeService {
 						// });
 						// rejectionRemark = validateFuture.get();
 						if (rejectionRemark != null) {
+							log.info("Rejection remark is {} " , rejectionRemark);
 							final ModuleScanResponse savedTransaction = saveFailedRFIDTransaction(moduleScanRequest,
 									rejectionRemark, latestSunSimulatorModuleTransaction);
 							final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(

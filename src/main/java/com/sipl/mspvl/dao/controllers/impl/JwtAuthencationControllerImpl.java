@@ -93,6 +93,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) {
 		// Load user details from the UserDetailsService
 		try {
+			log.info("Jwt Request is {} ",request);
 			UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
 			if (isUserLoggedIn(userDetails.getUsername())) {
 				Long expirationTime = getUserCacheExpirationTime(userDetails.getUsername());
@@ -146,11 +147,12 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 								&& deviceMaster.getIsActive() != null && deviceMaster.getIsActive()) {
 
 							deviceRepository.save(deviceMaster);
-
-							storeUserSession(userDetails.getUsername(), request);
-							updateRequestSessionForAndroid(request, user, deviceMaster.getDeviceName());
+							request.setLastActivityTime(LocalDateTime.now());
+							request.setCacheExpirationTime(LocalDateTime.now().plusMinutes(sessionTimeOut));
+							updateRequestSessionForAndroid(user, deviceMaster.getDeviceName());
 							userDto.setDeviceName(deviceMaster.getDeviceName());
 							userDto.setPassword(null);
+							storeUserSession(userDetails.getUsername(), request);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
 									false);
 						} else {
@@ -191,15 +193,15 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
 	}
 
-	private void updateRequestSessionForAndroid(JwtRequest request, User user, String deviceName) {
+	private void updateRequestSessionForAndroid(User user, String deviceName) {
 		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
-		request.setLastActivityTime(now);
+	//	request.setLastActivityTime(now);
 		userInterface.setLoginTime(now);
 		userInterface.setUser(user);
 		userInterface.setDeviceName(deviceName);
-		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
-		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
+//		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
+//		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
 		userInterfaceRepository.save(userInterface);
 	}
 
