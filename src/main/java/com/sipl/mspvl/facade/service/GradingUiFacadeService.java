@@ -590,37 +590,7 @@ public class GradingUiFacadeService {
 							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "HU already created",
 									true);
 						}
-					} else {
-						final Transaction transactionMappedFromSunSimTransaction = transactionMapper
-								.mapSunSimulatorModuleTransactionToTransaction(
-										latestSunSimulatorModuleTransaction.getBarcode());
-						transactionMappedFromSunSimTransaction.setUser(new User(moduleScanRequest.getUserId()));
-						if (latestSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
-							transactionMappedFromSunSimTransaction.setSunSimulator(null);
-							transactionMappedFromSunSimTransaction
-									.setRejectionRemark("Module Serial Number is not present in SunSimulator");
-							transactionMappedFromSunSimTransaction.setIsCompleted(false);
-						} else {
-							transactionMappedFromSunSimTransaction.setSunSimulator(
-									new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
-							transactionMappedFromSunSimTransaction.setIsCompleted(true);
-						}
-						transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
-						transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
-						transactionMappedFromSunSimTransaction
-								.setRejectionRemark("SAP application is down or delayed response from SAP");
-						transactionMappedFromSunSimTransaction
-								.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-						if (moduleScanRequest.getModeOfTransaction()
-								.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
-							final Transaction savedTransaction = transactionRespository
-									.save(transactionMappedFromSunSimTransaction);
-							log.info("Transaction saved to DB: " + savedTransaction);
-							final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-									.mapTransactionToModuleScanResponse(savedTransaction);
-							return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.SERVICE_UNAVAILABLE,
-									"SAP application is down or delayed response from SAP", true);
-						}
+					} else {					
 						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
 								"SAP application is down or delayed response from SAP", true);
 					}
