@@ -93,14 +93,21 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) {
 		// Load user details from the UserDetailsService
 		try {
-			log.info("Jwt Request is {} ",request);
+			log.info("Jwt Request is {} ", request);
 			UserDetails userDetails = userDetailsService.loadUserByUsername(request.getUserName());
 			if (isUserLoggedIn(userDetails.getUsername())) {
 				Long expirationTime = getUserCacheExpirationTime(userDetails.getUsername());
-				return new JwtAuthResponse(null, null,
-						"User is already logged in from another device. Please logout first or wait for the session to expire "
-								+ expirationTime + " seconds Remaining",
-						HttpStatus.UNAUTHORIZED, true);
+				String message;
+				if (expirationTime > 60) {
+					long minutes = expirationTime / 60;
+					message = "User is already logged in from another device. Please logout first or wait for the session to expire "
+							+ minutes + " minutes remaining.";
+
+				} else {
+					message = "User is already logged in from another device. Please logout first or wait for the session to expire "
+							+ expirationTime + " seconds remaining.";
+				}
+				return new JwtAuthResponse(null, null, message, HttpStatus.UNAUTHORIZED, true);
 			}
 			// Retrieve the user entity from the database
 			Optional<User> optionalUser = userRespository.findByActiveUserName(request.getUserName());
@@ -196,7 +203,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	private void updateRequestSessionForAndroid(User user, String deviceName) {
 		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
-	//	request.setLastActivityTime(now);
+		// request.setLastActivityTime(now);
 		userInterface.setLoginTime(now);
 		userInterface.setUser(user);
 		userInterface.setDeviceName(deviceName);
