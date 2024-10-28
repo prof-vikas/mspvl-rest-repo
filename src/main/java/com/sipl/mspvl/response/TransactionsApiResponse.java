@@ -1,5 +1,6 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -15,7 +16,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class TransactionsApiResponse {
+public class TransactionsApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
 	private Page<TransactionReportMetadataDto> transactionDto;
 	private List<TransactionDto> transactionDtos;
 	private String filePath;
