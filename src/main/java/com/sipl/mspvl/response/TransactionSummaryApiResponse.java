@@ -1,5 +1,6 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -11,7 +12,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class TransactionSummaryApiResponse {
+public class TransactionSummaryApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private Map<String, Integer> transactionsSummaryMap;
     private HttpStatus status;
     private String message;

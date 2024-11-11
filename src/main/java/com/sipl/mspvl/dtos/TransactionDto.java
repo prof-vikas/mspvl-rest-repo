@@ -1,5 +1,8 @@
 package com.sipl.mspvl.dtos;
 
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -7,7 +10,8 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class TransactionDto {
+public class TransactionDto implements Serializable{
+	private static final long serialVersionUID = 1L;
     private Integer id;
     private String moduleSerialNumber;
     private String sunSimulatorName;
@@ -48,4 +52,7 @@ public class TransactionDto {
     private String irrTarget;
     private String tTarget;
     private String lineName;
+    private String PowerBin;
+    private Integer modeOfTransaction; 
+    private LocalDateTime offlineGradingTime;
 }

@@ -1,5 +1,6 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class SunSimulatorApiResponse {
+public class SunSimulatorApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
     private SunSimulatorDto sunSimulatorDto;
     private List<SunSimulatorDto> sunSimulatorDtos;
     private HttpStatus status;

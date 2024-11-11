@@ -32,7 +32,8 @@ public class SapStatusService {
 				sapStatusToUpdate.setSapStatus(sapStatusDto.getSapStatus());
 				sapStatusToUpdate.setModifiedBy(sapStatusDto.getModifiedBy());
 				sapStatusToUpdate.setModifiedTime(LocalDateTime.now());
-				final SAPStatus sapStausUpdated = sapStatusRepository.save(sapStatusToUpdate);
+				log.info("Sap status is "+ sapStatusToUpdate.getSapStatus() + " and updated by " + sapStatusToUpdate.getModifiedBy() + " on "+ sapStatusToUpdate.getModifiedTime());
+				 SAPStatus sapStausUpdated = sapStatusRepository.save(sapStatusToUpdate);
 				return new SAPStatusApiResponse(sapStatusMapper.mapSapStatusToSapStatusDto(sapStausUpdated),
 						HttpStatus.OK, "SAP  Status Updated Successfully", false);
 			} else {

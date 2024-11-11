@@ -35,4 +35,7 @@ public interface UserController {
 
     @PutMapping("")
     ResponseEntity<UserApiResponse> update(@RequestBody UserDto userDto);
+    
+    @DeleteMapping("/deleteFromCache/{userId}")
+    ResponseEntity<UserApiResponse> deleteFromCache(@PathVariable String userId);
 }

@@ -174,4 +174,13 @@ public class Transaction implements Serializable {
 	
 	@Column(name = "is_grade_updated")
 	private Boolean isGradeUpdated;
+	
+	@Column(name = "mode_of_transaction")
+	private Integer modeOfTransaction;
+
+	@Column(name = "offline_grading_time")
+	private LocalDateTime offlineGradingTime;
+	
+	@Column(name = "power_bin")
+	private String powerBin;
 }
