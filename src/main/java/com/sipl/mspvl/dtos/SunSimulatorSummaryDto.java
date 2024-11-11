@@ -1,11 +1,14 @@
 package com.sipl.mspvl.dtos;
 
+import java.io.Serializable;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
 @Data
 @AllArgsConstructor
-public class SunSimulatorSummaryDto {
+public class SunSimulatorSummaryDto implements Serializable{
+	private static final long serialVersionUID = 1L;
     private Integer transactionCount;
     private boolean status;
 }

@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import javax.persistence.Tuple;
 
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 
@@ -16,10 +17,11 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 	@Query(nativeQuery = true, value = "select top (?1) * from transaction_table tt join sun_simulator_master ss on tt.sun_sim_id=ss.ID where ss.module_line_id=?2 order by tt.creation_time desc")
 	List<Transaction> getTopTransactionsFiltereByLineId(int transactionCount, int moduleLineId);
 
-	@Query(nativeQuery = true, value = "select * from transaction_table tt join sun_simulator_master ss on tt.sun_sim_id=ss.ID where tt.is_completed='true' and ss.module_line_id=?3  and tt.creation_time >= ?1 and tt.creation_time <= ?2")
-	List<Transaction> getTopTransactionsFiltereByDateRange(String fromDate, String toDate, int moduleLineId);
+	@Query(nativeQuery = true, value = "select * from transaction_table tt join sun_simulator_master ss on tt.sun_sim_id=ss.ID where ss.module_line_id=?3  and tt.creation_time >= ?1 and tt.creation_time <= ?2 and tt.mode_of_transaction IN (?4)")
+	List<Transaction> getTopTransactionsFiltereByDateRange(String fromDate, String toDate, int moduleLineId,
+			Integer modeOftransection);
 
-	@Query(nativeQuery = true, value = "select * from transaction_table tt where tt.is_completed='true' and tt.creation_time >= ?1 and tt.creation_time <= ?2")
+	@Query(nativeQuery = true, value = "select * from transaction_table tt where tt.creation_time >= ?1 and tt.creation_time <= ?2 ")
 	List<Transaction> getAllTransactionsFiltereByDateRange(String fromDate, String toDate);
 
 	@Query(nativeQuery = true, value = "select top(1)* from [dbo].[transaction_table] where barcode_id=?1 And is_reviewed = 0 And is_rejected= 1 and is_rfid_set=1  order by id desc")
@@ -53,6 +55,13 @@ public interface TransactionRespository extends CrudRepository<Transaction, Inte
 
 	@Query("select  t  from Transaction t where t.id=?1 and t.isRejected=true")
 	Optional<Transaction> findByRejectedTransactionId(Integer transactionId);
+
+	@Query(nativeQuery = true, value = "select * from transaction_table tt where tt.creation_time >= ?1 and tt.creation_time <= ?2 and tt.mode_of_transaction IN (?3)")
+	List<Transaction> getAllTransactionsFiltereByDateRangeWithMode(String fromDate, String toDate,
+			Integer modeOftransection);
+
+	@Query(nativeQuery = true, value = "select * from transaction_table ")
+	List<Transaction> findAll(Specification<Transaction> spec);
 
 	/*
 	 * @Query("SELECT p from PreELModuleTransaction p where p.transactionDate between ?1 and ?2 and p.moduleLineMaster.id in (?3) and p.sideMaster.id in(?4) and p.shiftMaster.id in (?5) order by id DESC "

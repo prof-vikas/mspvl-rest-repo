@@ -10,6 +10,7 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 
+import org.hibernate.envers.Audited;
 import org.springframework.cache.annotation.Cacheable;
 
 import lombok.Data;
@@ -20,6 +21,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Cacheable
 @NoArgsConstructor
+@Audited
 public class ThresholdParameter implements Serializable {
     private static final long serialVersionUID = 1L;
 

@@ -10,7 +10,7 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 
-import org.springframework.cache.annotation.Cacheable;
+import org.hibernate.envers.Audited;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,8 +18,9 @@ import lombok.NoArgsConstructor;
 @Data
 @Entity
 @Table(name = "grade_master")
-@Cacheable
+//@Cacheable
 @NoArgsConstructor
+@Audited
 //@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 public class Grade implements Serializable {
 	private static final long serialVersionUID = 1L;

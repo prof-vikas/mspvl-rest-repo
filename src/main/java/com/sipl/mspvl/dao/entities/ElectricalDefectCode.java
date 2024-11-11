@@ -10,7 +10,7 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 
-import org.springframework.cache.annotation.Cacheable;
+import org.hibernate.envers.Audited;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,9 +18,10 @@ import lombok.NoArgsConstructor;
 @Data
 @Entity
 @Table(name = "electrical_defect_code_master")
-@Cacheable
+//@Cacheable
 //@org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @NoArgsConstructor
+@Audited
 public class ElectricalDefectCode implements Serializable {
 	private static final long serialVersionUID = 1L;
 	@Id

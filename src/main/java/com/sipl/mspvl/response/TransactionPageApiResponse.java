@@ -1,5 +1,7 @@
 package com.sipl.mspvl.response;
 
+import java.io.Serializable;
+
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 
@@ -12,7 +14,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-public class TransactionPageApiResponse {
+public class TransactionPageApiResponse implements Serializable{
+	private static final long serialVersionUID = 1L;
 	private Page<TransactionDto> transactionDto;
 	private HttpStatus status;
 	private String message;

@@ -13,4 +13,5 @@ public class ReportRequest {
     private int moduleLineId;
     private Date fromDate;
     private Date toDate;
+    private Integer modeOftransection;
 }

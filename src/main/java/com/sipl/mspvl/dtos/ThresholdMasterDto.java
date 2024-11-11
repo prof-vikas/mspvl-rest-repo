@@ -1,11 +1,13 @@
 package com.sipl.mspvl.dtos;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 import lombok.Data;
 
 @Data
-public class ThresholdMasterDto {
+public class ThresholdMasterDto implements Serializable{
+	private static final long serialVersionUID = 1L;
     private Integer Id;
     private String keyElement;
     private Float value;

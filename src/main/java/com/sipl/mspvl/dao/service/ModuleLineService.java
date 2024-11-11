@@ -25,7 +25,7 @@ public class ModuleLineService {
     @Autowired
     private ModuleLineRespository moduleLineRespository;
 
-    @Cacheable
+    @Cacheable(value = "ModuleLineServiceForMSPVLgetAll")
     public ModuleLineApiResponse getAll() {
 	log.info("ModuleLine getAll endpoint");
 	try {
