@@ -8,7 +8,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -23,11 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
@@ -38,8 +33,6 @@ import com.sipl.mspvl.dao.entities.AuditEntity;
 import com.sipl.mspvl.dao.entities.ElectricalDefectCode;
 import com.sipl.mspvl.dao.entities.Grade;
 import com.sipl.mspvl.dao.entities.RfidModuleStatus;
-import com.sipl.mspvl.dao.entities.SAPInterface;
-import com.sipl.mspvl.dao.entities.SAPInterfaceErrorLogEntity;
 import com.sipl.mspvl.dao.entities.SAPStatus;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.entities.SunSimulatorErrorLogs;
@@ -51,8 +44,6 @@ import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.repositories.GlobalThresholdParameterRepository;
 import com.sipl.mspvl.dao.repositories.GradeRespository;
 import com.sipl.mspvl.dao.repositories.RfidModuleStatusRepository;
-import com.sipl.mspvl.dao.repositories.SAPInterfaceErrorLogEntityRepository;
-import com.sipl.mspvl.dao.repositories.SAPInterfaceRepository;
 import com.sipl.mspvl.dao.repositories.SapStatusRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorErrorLogsRepositroy;
 import com.sipl.mspvl.dao.repositories.SunSimulatorInterfaceRepository;
@@ -74,13 +65,13 @@ import com.sipl.mspvl.response.GradingSubmitApiResponse;
 import com.sipl.mspvl.response.InterfaceApiResponse;
 import com.sipl.mspvl.response.ModuleScanApiResponse;
 import com.sipl.mspvl.response.ModuleScanResponse;
-import com.sipl.mspvl.response.SAPApiResponse;
 import com.sipl.mspvl.response.TransactionApiResponse;
 import com.sipl.mspvl.response.TransactionForBarcodeScanPageApiResponse;
 import com.sipl.mspvl.response.TransactionPageApiResponse;
 import com.sipl.mspvl.utilites.AsyncProcessor;
 import com.sipl.mspvl.utilites.ConversionUtil;
 import com.sipl.mspvl.utilites.ValidationUtils;
+import com.sipl.mspvl.validator.SAPValidator;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
 
@@ -149,6 +140,9 @@ public class GradingUiFacadeService {
 	private IPreSunSimValidator solarRFIDValidator;
 
 	@Autowired
+	private SAPValidator sapValidator;
+
+	@Autowired
 	@Qualifier("ModuleSpecificValidator")
 	private IPostSunSimValidator moduleSpecificValidator;
 
@@ -188,15 +182,10 @@ public class GradingUiFacadeService {
 	private ValidationUtils validationUtils;
 
 	@Autowired
-	private SAPInterfaceRepository sapInterfaceRepository;
-
-	@Autowired
 	private SunSimulatorInterfaceRepository sunSimulatorInterfaceRepository;
 
 	@Autowired
 	private SunSimulatorErrorLogsRepositroy sunSimulatorErrorLogsRepositroy;
-	@Autowired
-	private SAPInterfaceErrorLogEntityRepository interfaceErrorLogEntityRepository;
 
 	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
 			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
@@ -215,7 +204,6 @@ public class GradingUiFacadeService {
 		log.info("Validating Request Dto");
 		validationUtils.validateDto(moduleScanRequest);
 		log.info("Getting Sun Simulator Details from SP");
-
 		for (SunSimulator sunSimulator : sunSimulatorsList) {
 			try {
 				if (sunSimulator.isSunSimulatorOnline()) {
@@ -263,6 +251,14 @@ public class GradingUiFacadeService {
 				sunSimulatorInterface.setStatus(RequestStatus.SEND_FAILED);
 				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
 				return Optional.empty();
+			} catch (SunSimualtorOfflineException ssoe) {
+				listOfOfflineSunSimulators.add(sunSimulator.getName());
+				handleException(sunSimulatorInterface, errorLogEntity, ssoe, HttpStatus.EXPECTATION_FAILED,
+						ErrorStatusCodes.NOT_FOUND);
+				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
+				sunSimulatorInterface.setStatus(RequestStatus.SEND_FAILED);
+				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
+				log.error("Sun Simulator is offline: " + sunSimulator.getName());
 			} catch (DataIntegrityViolationException dive) {
 				log.error("Data integrity violation: {}", dive.getMessage());
 				log.error("DataIntegrityViolationException occurred: {}", dive);
@@ -282,9 +278,6 @@ public class GradingUiFacadeService {
 				sunSimulatorInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
 				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
 				return Optional.empty();
-			} catch (SunSimualtorOfflineException ssoe) {
-				listOfOfflineSunSimulators.add(sunSimulator.getName());
-				log.error("Sun Simulator is offline: " + sunSimulator.getName());
 			}
 		}
 
@@ -417,7 +410,6 @@ public class GradingUiFacadeService {
 		log.info("Transaction Id Is " + transactionMappedFromSunSimTransaction.getId());
 		log.info("SunsimPk is " + transactionMappedFromSunSimTransaction.getSunSimPk());
 		transactionMappedFromSunSimTransaction.setUser(new User(userId));
-
 		transactionMappedFromSunSimTransaction.setIsCompleted(false);
 		transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
 		transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
@@ -483,8 +475,8 @@ public class GradingUiFacadeService {
 		return input.length() > 4 ? input.substring(0, 4) : input;
 	}
 
-	private ModuleScanResponse saveFailedRFIDTransaction(ModuleScanRequest moduleScanRequest, String rejectionRemark,
-			SunSimulatorModuleTransaction latestOptionalSunSimulatorModuleTransaction) {
+	private Optional<ModuleScanResponse> saveFailedRFIDTransaction(ModuleScanRequest moduleScanRequest,
+			String rejectionRemark, SunSimulatorModuleTransaction latestOptionalSunSimulatorModuleTransaction) {
 		try {
 			log.info("<<start>>saveFailedRFIDTransaction<<start>>");
 			final Transaction failedTransaction = new Transaction();
@@ -507,24 +499,15 @@ public class GradingUiFacadeService {
 						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
 				failedTransaction.setIsCompleted(true);
 			}
-//			failedTransaction
-//					.setSunSimulator(new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
-			if (latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
-				failedTransaction.setSunSimulator(null);
-
-			} else {
-				failedTransaction.setSunSimulator(
-						new SunSimulator(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorId()));
-			}
 			final Transaction savedTransaction = transactionRespository.save(failedTransaction);
 			log.debug("Transaction added successfully: " + savedTransaction);
 			final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
 					.mapTransactionToModuleScanResponse(savedTransaction);
 			moduleScanResponse.setSunSimulatorName(latestOptionalSunSimulatorModuleTransaction.getSunSimulatorName());
-			return moduleScanResponse;
+			return Optional.of(moduleScanResponse);
 		} catch (final Exception e) {
 			log.error("Exception in saveFailedRFIDTransaction: ", e);
-			return null;
+			return Optional.empty();
 		}
 	}
 
@@ -532,121 +515,61 @@ public class GradingUiFacadeService {
 	public ModuleScanApiResponse scanModuleSerialNumber(ModuleScanRequest moduleScanRequest) {
 		log.info("In method scanModuleSerialNumber");
 		try {
-			log.info("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
-			log.info("scanModuleSerialNumber" + moduleScanRequest.getModuleSerialNumber());
-			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
 			LocalDateTime startTime = LocalDateTime.now();
-			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
 			Transaction transaction = new Transaction();
+			log.info("scanModuleSerialNumber Endpoint Started at " + startTime);
+			log.info("scanModuleSerialNumber endpoint with request: " + moduleScanRequest);
+			SunSimulatorModuleTransaction latestSunSimulatorModuleTransaction = null;
 			transaction.setOfflineGradingTime(moduleScanRequest.getOfflineGradingTime());
 			RfidModuleStatus rfidModuleStatus = rfidModuleStatusRepository.getRfidStatusDetails();
 			SAPStatus sapStatus = sapStatusRepository.getSapStatusDetails();
 			final Optional<SunSimulatorModuleTransaction> latestOptionalSunSimulatorModuleTransaction = fetchLatestSunSimulatorTransactionForBarcode(
 					moduleScanRequest);
-			if (latestOptionalSunSimulatorModuleTransaction.isPresent()) {
-				latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
-				log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
-				// call third party api
-				// create private method input will be barcode num
-				if (sapStatus.getSapStatus() == true) {
-					final SAPApiResponse checkHUCreatedOrNotByCallingSAPApi = checkHUCreatedOrNotByCallingSAPApi(
-							latestOptionalSunSimulatorModuleTransaction.get().getBarcode());
-					if (checkHUCreatedOrNotByCallingSAPApi != null) {
-						if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
-								&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
-							latestOptionalSunSimulatorModuleTransaction.get().getBarcode();
-							final Transaction transactionMappedFromSunSimTransaction = transactionMapper
-									.mapSunSimulatorModuleTransactionToTransaction(
-											latestSunSimulatorModuleTransaction.getBarcode());
-							transactionMappedFromSunSimTransaction.setUser(new User(moduleScanRequest.getUserId()));
-							transactionMappedFromSunSimTransaction
-									.setOfflineGradingTime(moduleScanRequest.getOfflineGradingTime());
-							if (latestSunSimulatorModuleTransaction.getSunSimulatorId() == 0) {
-								transactionMappedFromSunSimTransaction.setSunSimulator(null);
-								transactionMappedFromSunSimTransaction
-										.setRejectionRemark("Module Serial Number is not present in SunSimulator");
-								transactionMappedFromSunSimTransaction.setIsCompleted(false);
-							} else {
-								transactionMappedFromSunSimTransaction.setSunSimulator(
-										new SunSimulator(latestSunSimulatorModuleTransaction.getSunSimulatorId()));
-								transactionMappedFromSunSimTransaction.setIsCompleted(true);
-							}
-							transactionMappedFromSunSimTransaction.setIsTableUpdated(false);
-							transactionMappedFromSunSimTransaction.setCreationTime(LocalDateTime.now());
-							transactionMappedFromSunSimTransaction.setRejectionRemark("HU is already assigned ");
-							transactionMappedFromSunSimTransaction
-									.setModeOfTransaction(moduleScanRequest.getModeOfTransaction());
-							if (moduleScanRequest.getModeOfTransaction()
-									.equals(ModeOfTransaction.OFFLINE.getModeOfTransaction())) {
-								final Transaction savedTransaction = transactionRespository
-										.save(transactionMappedFromSunSimTransaction);
-								log.info("Transaction saved to DB: " + savedTransaction);
-								final ModuleScanResponse moduleScanResponse = moduleScanResponseMapper
-										.mapTransactionToModuleScanResponse(savedTransaction);
-								moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-								return new ModuleScanApiResponse(moduleScanResponse, HttpStatus.ALREADY_REPORTED,
-										"HU already created", true);
-							}
-							return new ModuleScanApiResponse(null, HttpStatus.ALREADY_REPORTED, "HU already created",
-									true);
-						}
-					} else {					
-						return new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
-								"SAP application is down or delayed response from SAP", true);
-					}
+			if (!latestOptionalSunSimulatorModuleTransaction.isPresent()) {
+				return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Module transaction not found", true);
+			}
+			latestSunSimulatorModuleTransaction = latestOptionalSunSimulatorModuleTransaction.get();
+			log.info("latestSunSimulatorModuleTransaction " + latestSunSimulatorModuleTransaction);
+			if (sapStatus.getSapStatus() == true) {
+				Optional<ModuleScanApiResponse> sapValidationResponse = sapValidator
+						.validateSAPDetails(latestOptionalSunSimulatorModuleTransaction.get(), moduleScanRequest);
+				if (sapValidationResponse.isPresent()) {
+					return sapValidationResponse.get();
 				}
-//				end of my method
-				if (rfidModuleStatus.getRfidStatus() == true) {
-					if (latestSunSimulatorModuleTransaction.getPMax() != null) {
-						String rejectionRemark = null;
-						String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
-								latestSunSimulatorModuleTransaction.getPMax());
-						/*
-						 * CompletableFuture<String> validateFuture = CompletableFuture.supplyAsync(()
-						 * -> { return solarRFIDValidator.validate(moduleScanRequest,
-						 * convertedPmaxUptoTwoDecimal);
-						 */
-						rejectionRemark = solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
-						// });
-						// rejectionRemark = validateFuture.get();
-						if (rejectionRemark != null) {
-							log.info("Rejection remark is {} " , rejectionRemark);
-							final ModuleScanResponse savedTransaction = saveFailedRFIDTransaction(moduleScanRequest,
-									rejectionRemark, latestSunSimulatorModuleTransaction);
-							final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(
-									savedTransaction, HttpStatus.NOT_FOUND, rejectionRemark, true);
-							return moduleScanApiResponse;
-//							}
-						}
-					} else {
-						// String pmaxNotFound = "Module Serial Number not found in this line please
-						// select another line ";
-						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
-						String pmaxNotFound = "PMax value not Found in RFID Please select another line";
-//								+ latestSunSimulatorModuleTransaction.getSunSimulatorName();
-						// + latestSunSimulatorModuleTransaction.getSunSimulatorName();
-						ModuleScanResponse savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
-								pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
-
-						return new ModuleScanApiResponse(savedTransactionResponse, HttpStatus.NOT_FOUND, pmaxNotFound,
-								true);
-					}
+			}
+			if (rfidModuleStatus.getRfidStatus() == true) {
+				if (latestSunSimulatorModuleTransaction.getPMax() == null) {
+					String pmaxNotFound = "PMax value not Found in RFID Please select another line";
+					Optional<ModuleScanResponse> savedTransactionResponse = saveFailedRFIDTransaction(moduleScanRequest,
+							pmaxNotFound, latestOptionalSunSimulatorModuleTransaction.get());
+					return new ModuleScanApiResponse(savedTransactionResponse.orElse(null), HttpStatus.NOT_FOUND, pmaxNotFound,
+							true);
 				}
-
-				log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
-				final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
-						latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId(), moduleScanRequest);
-				if (null != moduleScanResponse) {
-					moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
-					final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
-							HttpStatus.OK, "Module transaction found", false);
-					log.debug("Sending response for module scan request: " + moduleScanApiResponse);
-					LocalDateTime endTime = LocalDateTime.now();
-					Duration duration = Duration.between(startTime, endTime);
-					long diff = duration.getSeconds();
-					log.info(diff + " s: <<end>>scanModuleSerialNumber<<end>>");
+				String convertedPmaxUptoTwoDecimal = convertSunSimulatorPmaxValueToTwoDecimal(
+						latestSunSimulatorModuleTransaction.getPMax());
+				String rejectionRemark = solarRFIDValidator.validate(moduleScanRequest, convertedPmaxUptoTwoDecimal);
+				if (rejectionRemark != null) {
+					log.info("Rejection remark is {} ", rejectionRemark);
+					final Optional<ModuleScanResponse> savedTransaction = saveFailedRFIDTransaction(moduleScanRequest,
+							rejectionRemark, latestSunSimulatorModuleTransaction);
+					final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(
+							savedTransaction.orElse(null), HttpStatus.NOT_FOUND, rejectionRemark, true);
 					return moduleScanApiResponse;
 				}
+			}
+			log.info("Sun simulator transaction found: " + latestSunSimulatorModuleTransaction.getId());
+			final ModuleScanResponse moduleScanResponse = validateAndSaveModuleTransaction(
+					latestSunSimulatorModuleTransaction, moduleScanRequest.getUserId(), moduleScanRequest);
+			if (moduleScanResponse != null) {
+				moduleScanResponse.setModuleLineName(moduleScanRequest.getModuleLineName());
+				final ModuleScanApiResponse moduleScanApiResponse = new ModuleScanApiResponse(moduleScanResponse,
+						HttpStatus.OK, "Module transaction found", false);
+				log.debug("Sending response for module scan request: " + moduleScanApiResponse);
+				LocalDateTime endTime = LocalDateTime.now();
+				Duration duration = Duration.between(startTime, endTime);
+				long diff = duration.getSeconds();
+				log.info(diff + " s: <<end>>scanModuleSerialNumber<<end>>");
+				return moduleScanApiResponse;
 			}
 		} catch (final SunSimualtorOfflineException ssoe) {
 			log.error("SunSimualtorOfflineException in scanModuleSerialNumber: ", ssoe);
@@ -656,131 +579,6 @@ public class GradingUiFacadeService {
 		}
 		log.debug("Module transaction not found for request: " + moduleScanRequest);
 		return new ModuleScanApiResponse(null, HttpStatus.NOT_FOUND, "Module transaction not found", true);
-	}
-
-//	Start method
-	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) {
-		SAPInterface sapInterface = new SAPInterface();
-		SAPInterfaceErrorLogEntity errorLogEntity = new SAPInterfaceErrorLogEntity();
-		try {
-			log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: ");
-			SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-			factory.setConnectTimeout(3000); // Set the connection timeout to 2 seconds
-			factory.setReadTimeout(3000); // Set the read timeout to 2 seconds
-			// RestTemplate restTemplate = new RestTemplate();
-			String sapCallingURL;
-			if (mockApi == false) {
-				restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));
-				sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
-			} else {
-				// sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");
-				sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/"
-						+ barcode;
-			}
-			log.info(sapCallingURL);
-			log.info("Registering Interface Information");
-			sapInterface.setRequestUrl(sapCallingURL);
-			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-			log.info("Getting response from SAP");
-			ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null,
-					SAPApiResponse.class);
-			log.info(sapCallingURL);
-			if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {
-				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: " + apiResponse.getBody());
-				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
-				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
-				sapInterface.setResponseTimestamp(LocalDateTime.now());
-				sapInterface.setStatus(RequestStatus.SUCCESSFUL);
-				sapInterfaceRepository.save(sapInterface);
-				return apiResponse.getBody();
-			} else {
-				log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: End Resp :: ");
-				sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));
-				sapInterface.setResponseTimestamp(LocalDateTime.now());
-				sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-				sapInterfaceRepository.save(sapInterface);
-				return apiResponse.getBody();
-			}
-		} catch (ConstraintViolationException cve) {
-			log.error("Validation error: {}", cve.getMessage());
-			log.error("ConstraintViolationException occurred: {}", cve);
-			handleExceptionForSap(sapInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
-					ErrorStatusCodes.VALIDATION_ERROR);
-			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-		} catch (DataIntegrityViolationException dive) {
-			log.error("Data integrity violation: {}", dive.getMessage());
-			log.error("DataIntegrityViolationException occurred: {}", dive);
-			handleExceptionForSap(sapInterface, errorLogEntity, dive, HttpStatus.INTERNAL_SERVER_ERROR,
-					ErrorStatusCodes.UNIQUE_KEY_ERROR);
-			sapInterface.setRequestId(null);
-			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-		} catch (RestClientException ve) {
-			log.error("SAP API Not Reachable: {}", ve.getMessage());
-			log.error("RestClientException occurred: {}", ve);
-			handleExceptionForSap(sapInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE,
-					ErrorStatusCodes.SERVICE_NOT_AVIALABLE);
-			sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(ve));
-			sapInterface.setResponseTimestamp(LocalDateTime.now());
-			sapInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
-			sapInterface = registerInterfaceInformationForSAP(sapInterface);
-		}
-		sapInterfaceRepository.save(sapInterface);
-		return null;
-	}
-
-	private InterfaceApiResponse handleExceptionForSap(SAPInterface simulatorInterface,
-			SAPInterfaceErrorLogEntity errorLogEntity, Exception ex, HttpStatus statusCode,
-			ErrorStatusCodes errorCode) {
-		log.info("Handling Exception");
-		InterfaceApiResponse interfaceApiResponse = new InterfaceApiResponse(statusCode, ex.getMessage(), true);
-		logErrorForSap(errorLogEntity, simulatorInterface.getRequestId(), ex, errorCode);
-		List<SAPInterfaceErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
-		simulatorInterface.setSAPInterfaceErrorLogEntityIds(errorLogEntities);
-		return interfaceApiResponse;
-	}
-
-	private void logErrorForSap(SAPInterfaceErrorLogEntity errorLogEntity, String requestId, Exception ex,
-			ErrorStatusCodes errorCode) {
-		log.info("Logging Error");
-		errorLogEntity.setMessage(ex.getMessage());
-		errorLogEntity.setRequestId(requestId);
-		errorLogEntity.setStackTrace(conversionUtil.convertStackTraceAsString(ex));
-		errorLogEntity.setErrorStatusCode(errorCode);
-		errorLogEntity.setClassName(this.getClass().getSimpleName());
-		setAuditFieldsForSAP(errorLogEntity);
-		interfaceErrorLogEntityRepository.save(errorLogEntity);
-		SAPInterface sapInterface = new SAPInterface();
-		List<SAPInterfaceErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
-		sapInterface.setSAPInterfaceErrorLogEntityIds(errorLogEntities);
-
-	}
-
-	private void setAuditFieldsForSAP(SAPInterfaceErrorLogEntity errorLogEntity) {
-		AuditEntity auditEntity = new AuditEntity();
-		setAuditFields(auditEntity);
-		errorLogEntity.setAuditEntity(auditEntity);
-	}
-
-	private SAPInterface registerInterfaceInformationForSAP(SAPInterface sapInterface) {
-		log.info("Registering Interface Information");
-		sapInterface.setRequestObject(conversionUtil.getObjectAsJsonString(sapInterface.getRequestUrl()));
-		sapInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
-		sapInterface.setClassName(this.getClass().getSimpleName());
-		sapInterface.setRequestId(generateRequestIdForSAP("SE"));
-		setAuditFieldsForSAP(sapInterface);
-		return sapInterfaceRepository.save(sapInterface);
-	}
-
-	private void setAuditFieldsForSAP(SAPInterface sapInterface) {
-		AuditEntity auditEntity = new AuditEntity();
-		setAuditFields(auditEntity);
-		sapInterface.setAuditEntity(auditEntity);
-	}
-
-	private String generateRequestIdForSAP(String initials) {
-		Random random = new Random();
-		int number = random.nextInt(9000000) + 1000000;
-		return initials + number;
 	}
 
 	// End Method
@@ -882,17 +680,12 @@ public class GradingUiFacadeService {
 		transactionToBeValidated.setGlobalThresholdParameterMaster(
 				globalThresholdParameterRepository.findAllActiveGlobalThresholdValue());
 		rejectionRemark.append(systemThresholdWithToleranceValidator.validate(transactionToBeValidated));
-
 		log.debug("PK of threshold table--> " + thresholdParamtersConfig.getId());
 		ThresholdParameter thresholdParameter = new ThresholdParameter(thresholdParamtersConfig.getId());
 		transactionToBeValidated.setThresholdParameter(thresholdParameter);
-
 		if (isTechnologyWattageThresholdFlag == true) {
-			// validateTransactionBasedOnNewThresholdValuesAndTolerance(transactionToBeValidated,
-			// rejectionRemark);
 			rejectionRemark.append(moduleSpecificValidator.validate(transactionToBeValidated));
 		}
-
 		if (rejectionRemark.length() > 0 && rejectionRemark.charAt(0) == ',') {
 			rejectionRemark.delete(0, 2);
 		}
@@ -1016,7 +809,6 @@ public class GradingUiFacadeService {
 //TODO
 // Changes done to remove pmax validation coming from sunsimulator mentioned by client 
 // done on 18-04-2024
-
 	public String convertSunSimulatorPmaxValueToTwoDecimal(String pMax) {
 		log.info("<<start>>convertSunSimulatorPmaxValueToTwoDecimal<<start>>");
 		log.info("Value For Pmax From Sunsimulator is " + pMax);
