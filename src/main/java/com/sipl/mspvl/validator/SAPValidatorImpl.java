@@ -97,8 +97,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	        
 	        if (checkHUCreatedOrNotByCallingSAPApi == null) {  
 	            log.warn("SAP API response is null for barcode: {}", sunSimulatorModuleTransaction.getBarcode());  
-	            return Optional.of(new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,  
-	                    "SAP application is down or delayed response from SAP", true));  
+	            return Optional.empty();
 	        }  
 	        
 	        if (checkHUCreatedOrNotByCallingSAPApi.getD() != null   
@@ -172,14 +171,14 @@ public class SAPValidatorImpl implements SAPValidator {
 	        
 	        if (apiResponse != null && apiResponse.getBody() != null && apiResponse.getBody().getD() != null && apiResponse.getBody().getD().get__metadata() != null) {  
 	            log.info("Received valid response from SAP: {}", apiResponse.getBody());  
-	            sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse.getBody()));  
+	            sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse.getBody().getD()));  
 	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
 	            sapInterface.setStatus(RequestStatus.SUCCESSFUL);  
 	            sapInterfaceRepository.save(sapInterface);  
 	            return apiResponse.getBody();  
 	        } else {  
 	            log.warn("Invalid response received from SAP: {}", apiResponse);  
-	            sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse));  
+	            sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse.getBody().getD()));  
 	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
 	            sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
 	            sapInterfaceRepository.save(sapInterface);  
