@@ -54,14 +54,14 @@ public class SAPValidatorImpl implements SAPValidator {
 	@Value("${folder.path}")
 	private String baseFolder;
 
+	@Value("${SAPUrl}")
+	private String SAPUrl;
+
 	@Value("${SAPUsername}")
 	private String SAPUsername;
 
 	@Value("${SAPPassword}")
 	private String SAPPassword;
-
-	@Value("${SAPUrl}")
-	private String SAPUrl;
 
 	@Value("${test.mock.api}")
 	private boolean mockApi;
@@ -97,17 +97,17 @@ public class SAPValidatorImpl implements SAPValidator {
 	        
 	        if (checkHUCreatedOrNotByCallingSAPApi == null) {  
 	            log.warn("SAP API response is null for barcode: {}", sunSimulatorModuleTransaction.getBarcode());  
-	            return Optional.empty();
+	            return  Optional.of(new ModuleScanApiResponse(null, HttpStatus.SERVICE_UNAVAILABLE,
+						"SAP application is down or delayed response from SAP", true));
 	        }  
 	        
-	        if (checkHUCreatedOrNotByCallingSAPApi.getD() != null   
-	                && checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null  
-	                && !checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().isEmpty()) {  
+			if (checkHUCreatedOrNotByCallingSAPApi.getD().getMsg() != null
+					&& checkHUCreatedOrNotByCallingSAPApi.getD().getMsg().length() != 0) {
 	            log.info("Received message from SAP: {}", checkHUCreatedOrNotByCallingSAPApi.getD().getMsg());  
 
 	            final Transaction transactionMappedFromSunSimTransaction = transactionMapper  
 	                    .mapSunSimulatorModuleTransactionToTransaction(sunSimulatorModuleTransaction.getBarcode());  
-	            transactionMappedFromSunSimTransaction.setUser(new User(moduleScanRequest.getUserId()));  
+	            transactionMappedFromSunSimTransaction.setUser(new User (moduleScanRequest.getUserId()));  
 	            transactionMappedFromSunSimTransaction.setOfflineGradingTime(moduleScanRequest.getOfflineGradingTime());  
 
 	            if (sunSimulatorModuleTransaction.getSunSimulatorId() == 0) {  
@@ -153,11 +153,11 @@ public class SAPValidatorImpl implements SAPValidator {
 	    try {  
 	        log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: Barcode: {}", barcode);  
 	        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();  
-	        factory.setConnectTimeout(3000); // Set the connection timeout to 3 seconds  
-	        factory.setReadTimeout(3000); // Set the read timeout to 3 seconds  
+	        factory.setConnectTimeout(3000);
+	        factory.setReadTimeout(3000); 
 	        String sapCallingURL;  
 	        if (!mockApi) {  
-	            restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));  
+                restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));  
 	            sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");  
 	        } else {  
 	            sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/" + barcode;  
@@ -169,7 +169,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	        log.info("Getting response from SAP");  
 	        ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null, SAPApiResponse.class);  
 	        
-	        if (apiResponse != null && apiResponse.getBody() != null && apiResponse.getBody().getD() != null && apiResponse.getBody().getD().get__metadata() != null) {  
+	        if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {  
 	            log.info("Received valid response from SAP: {}", apiResponse.getBody());  
 	            sapInterface.setResponseObject(conversionUtil.getObjectAsJsonString(apiResponse.getBody().getD()));  
 	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
@@ -182,7 +182,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
 	            sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
 	            sapInterfaceRepository.save(sapInterface);  
-	            return null; // Return null if the response is not valid  
+	            return apiResponse.getBody(); // Return null if the response is not valid  
 	        }  
 	    } catch (RestClientException ve) {  
 	        log.error("SAP API Not Reachable: {} ", ve.getMessage(), ve);  
@@ -244,3 +244,4 @@ public class SAPValidatorImpl implements SAPValidator {
 		sapInterface.setAuditEntity(auditEntity);
 	}
 }
+

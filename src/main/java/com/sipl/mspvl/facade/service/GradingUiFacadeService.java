@@ -178,8 +178,6 @@ public class GradingUiFacadeService {
 	@Autowired
 	private ConversionUtil conversionUtil;
 
-	@Autowired
-	private ValidationUtils validationUtils;
 
 	@Autowired
 	private SunSimulatorInterfaceRepository sunSimulatorInterfaceRepository;
@@ -202,7 +200,7 @@ public class GradingUiFacadeService {
 		SunSimulatorErrorLogs errorLogEntity = new SunSimulatorErrorLogs();
 		log.info("Registering Interface Information");
 		log.info("Validating Request Dto");
-		validationUtils.validateDto(moduleScanRequest);
+		//validationUtils.validateDto(moduleScanRequest);
 		log.info("Getting Sun Simulator Details from SP");
 		for (SunSimulator sunSimulator : sunSimulatorsList) {
 			try {
@@ -276,6 +274,15 @@ public class GradingUiFacadeService {
 						ErrorStatusCodes.SERVICE_NOT_AVIALABLE);
 				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
 				sunSimulatorInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
+				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
+				return Optional.empty();
+			} catch (Exception cve) {
+				log.error("Exception occured: {}", cve.getMessage());
+				log.error("Exception: {}", cve);
+				handleException(sunSimulatorInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
+						ErrorStatusCodes.UNKNOWN_ERROR);
+				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
+				sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
 				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
 				return Optional.empty();
 			}
