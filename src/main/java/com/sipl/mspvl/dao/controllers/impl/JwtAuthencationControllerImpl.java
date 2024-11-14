@@ -258,18 +258,20 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	}
 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
-		log.info("Starting CAPTCHA validation for user: {}", userName);
-//		String pattern = userName + "_.*";
-		String uniqueUserId = projectName + userName;
-		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(uniqueUserId);
-		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
-		if (captchaValueFromCache == null) {
-			log.info("No CAPTCHA value found in cache for pattern: {}", userName);
-			return false;
-		}
-		boolean isValid = captchaValueFromCache.contains(captchaValue);
-		log.info("CAPTCHA validation result for user {}: {}", userName, isValid);
-		return isValid;
+	    log.info("Starting CAPTCHA validation for user: {}", userName);
+	    String uniqueUserId = projectName + userName;
+	    String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(uniqueUserId);
+	    log.info("Fetched CAPTCHA value from cache: '{}'", captchaValueFromCache);
+	    log.info("User-entered CAPTCHA value: '{}'", captchaValue);
+	    String captcha= uniqueUserId +"_"+ captchaValue ;
+	    if (captchaValueFromCache == null) {
+	        log.info("No CAPTCHA value found in cache for user: {}", userName);
+	        return false;
+	    }
+	    
+	    boolean isValid = captchaValueFromCache.trim().equals(captcha.trim());  // Trim to avoid whitespace issues
+	    log.info("CAPTCHA validation result for user {}: {}", userName, isValid);
+	    return isValid;
 	}
 
 	private JwtAuthResponse authenticate(String username, String password, User user) throws Exception {
