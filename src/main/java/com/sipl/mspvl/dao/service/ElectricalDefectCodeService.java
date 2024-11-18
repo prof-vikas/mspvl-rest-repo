@@ -110,7 +110,7 @@ public class ElectricalDefectCodeService {
 		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	@Cacheable(value = "ElectricalDefectCodeForMSPVLgetById")
+	@Cacheable(value = "ElectricalDefectCodeForMSPVLgetall")
 	public ElectricalDefectCodeApiResponse getById(int electricalDefectCodeId) {
 		log.info("In ElectricalDefectCode getById method ID: " + electricalDefectCodeId);
 		try {
@@ -135,7 +135,7 @@ public class ElectricalDefectCodeService {
 		return new ElectricalDefectCodeApiResponse(null, null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
 	}
 
-	@CacheEvict(value = "ElectricalDefectCodeForMSPVLadd", allEntries = true)
+	@CacheEvict(value = "ElectricalDefectCodeForMSPVLgetall", allEntries = true)
 	public ElectricalDefectCodeApiResponse add(ElectricalDefectCodeDto electricalDefectCodeDtoToBeAdded) {
 		try {
 			log.info("In ElectricalDefectCode AddEndpointCalled : " + electricalDefectCodeDtoToBeAdded);
@@ -210,7 +210,7 @@ public class ElectricalDefectCodeService {
 //        }
 //    }
 
-	@CacheEvict(value = "ElectricalDefectCodeForMSPVLDeleteById",allEntries = true)
+	@CacheEvict(value = "ElectricalDefectCodeForMSPVLgetall",allEntries = true)
 	public ElectricalDefectCodeApiResponse deleteById(int electricalDefectCodeId) {
 		log.info("In ElectricalDefectCode deleteById method ID: " + electricalDefectCodeId);
 		try {
