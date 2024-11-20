@@ -71,9 +71,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 	private IncomingMessageParser incomingMessageParser;
 
 	@Autowired
-	private UserRespository userRespository;
-
-	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 
 	private final RedisTemplate<String, String> redisTemplateForToken;
@@ -90,12 +87,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
-		
-		// TODO
-		// Commented this code
-//		boolean isLoginRequest = request.getRequestURI().equals("/auth/login")
-//				&& request.getMethod().equalsIgnoreCase("POST");
-
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {

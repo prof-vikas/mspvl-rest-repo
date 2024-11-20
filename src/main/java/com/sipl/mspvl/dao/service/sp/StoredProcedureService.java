@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import com.sipl.mspvl.dao.entities.SunSimulator;
@@ -50,7 +49,7 @@ public class StoredProcedureService {
 	}
 
 	public SunSimulatorModuleTransaction getModuleTranscationForServer(String moduleSerialNumber,  
-			String sunSimulatorServerName) throws SunSimualtorOfflineException {  
+			String sunSimulatorServerName) throws SunSimualtorOfflineException,Exception {  
 		log.info("<<start>>getModuleTranscationForServer<<start>>");  
 		log.debug("getModuleTranscationForServer for moduleSerialNumber: {}, sunSimulatorServerName: {}", moduleSerialNumber, sunSimulatorServerName);  
 		try {  
@@ -74,7 +73,7 @@ public class StoredProcedureService {
 			log.info("Returning null response");  
 			return null;  
 		} catch (SunSimualtorOfflineException e) {  
-			log.error("SunSimualtorOfflineException: {}", e.getMessage());  
+			log.error("SunSimualtorOfflineException: {} ", e.getMessage());  
 			log.error("SunSimualtorOfflineException occurred: {}", e);  
 			throw e;  
 		} catch (Exception e) {  

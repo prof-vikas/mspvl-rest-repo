@@ -69,7 +69,7 @@ import com.sipl.mspvl.response.TransactionApiResponse;
 import com.sipl.mspvl.response.TransactionForBarcodeScanPageApiResponse;
 import com.sipl.mspvl.response.TransactionPageApiResponse;
 import com.sipl.mspvl.utilites.AsyncProcessor;
-import com.sipl.mspvl.utilites.ConversionUtil;
+import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.validator.SAPValidator;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
@@ -174,8 +174,11 @@ public class GradingUiFacadeService {
 	@Value("${aspvl.sp.rest-service.url}")
 	private String spresponse;
 
+//	@Autowired
+//	private ConversionUtil conversionUtil;
+	
 	@Autowired
-	private ConversionUtil conversionUtil;
+    private IncomingMessageParser incomingMessageParser;
 
 
 	@Autowired
@@ -217,7 +220,7 @@ public class GradingUiFacadeService {
 									sunSimulator.getServerName());  
 					sunSimulatorInterface.setRequestUrl(spRestUrl);  
 					sunSimulatorInterface.setRequestId(generateRequestId("SE"));  
-					sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));  
+					sunSimulatorInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(moduleScanRequest));  
 					sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);  
 					log.info("Response from SP: {}", sunSimulatorModuleTransaction);  
 					if (null != sunSimulatorModuleTransaction) {  
@@ -226,12 +229,12 @@ public class GradingUiFacadeService {
 						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);  
 						log.info("Sun Simulator Module Transaction added to the list: {}", sunSimulatorModuleTransaction);  
 						sunSimulatorInterface  
-								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));  
+								.setResponseObject(incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));  
 						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());  
 						sunSimulatorInterface.setStatus(RequestStatus.SUCCESSFUL);  
 					} else {  
 						sunSimulatorInterface  
-								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));  
+								.setResponseObject(incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));  
 						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());  
 						sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
 					}  
@@ -351,7 +354,7 @@ public class GradingUiFacadeService {
 		log.info("Logging Error");
 		errorLogEntity.setMessage(e.getMessage());
 		errorLogEntity.setRequestId(requestId);
-		errorLogEntity.setStackTrace(conversionUtil.convertStackTraceAsString(e));
+		errorLogEntity.setStackTrace(incomingMessageParser.convertStackTraceAsString(e));
 		errorLogEntity.setErrorStatusCode(errorCode);
 		errorLogEntity.setClassName(this.getClass().getSimpleName());
 		setAuditFields(errorLogEntity);
