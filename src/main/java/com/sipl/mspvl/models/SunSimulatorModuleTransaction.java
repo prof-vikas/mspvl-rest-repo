@@ -34,13 +34,9 @@ public class SunSimulatorModuleTransaction {
     private Float vmp;
     private Float imp;
     private Integer id;
-//	private Boolean isApprovedByAdmin;
-//	private Boolean isReviewed;
-//	private String reviewRemark;
     private int sunSimulatorId;
     private String sunSimulatorName;
     private LocalDateTime creationTime;
-    
     private String tMod1;
     private String tMod2;
     private String tObject;
