@@ -27,7 +27,6 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
-import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.exception.DeviceNotApprovedException;
 import com.sipl.mspvl.exception.SessionExpireException;
