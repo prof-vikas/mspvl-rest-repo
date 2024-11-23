@@ -27,7 +27,6 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import com.sipl.mspvl.dao.entities.DeviceMaster;
 import com.sipl.mspvl.dao.entities.UserInterface;
 import com.sipl.mspvl.dao.repositories.DeviceRepository;
-import com.sipl.mspvl.dao.repositories.UserRespository;
 import com.sipl.mspvl.exception.CustomRuntimeException;
 import com.sipl.mspvl.exception.DeviceNotApprovedException;
 import com.sipl.mspvl.exception.SessionExpireException;
@@ -71,9 +70,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 	private IncomingMessageParser incomingMessageParser;
 
 	@Autowired
-	private UserRespository userRespository;
-
-	@Autowired
 	private RedisUserDetailsCacheService redisUserDetailsCacheService;
 
 	private final RedisTemplate<String, String> redisTemplateForToken;
@@ -90,9 +86,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 		String username = null;
 		String token = null;
 		String uniqueUserId = null;
-		boolean isLoginRequest = request.getRequestURI().equals("/auth/login")
-				&& request.getMethod().equalsIgnoreCase("POST");
-
 		if (requestToken != null && requestToken.startsWith(tokenPrefix)) {
 			token = requestToken.substring(tokenPrefix.length()).trim(); // Adjusted to use tokenPrefix length
 			try {
@@ -106,7 +99,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 							HttpStatus.REQUEST_TIMEOUT);
 				}
 
-				if (!isLoginRequest) {
 					JwtRequest cachedValue = redisUserDetailsCacheService.getObjectFromCache(uniqueUserId,
 							JwtRequest.class);
 					UserInterface userInterface = new UserInterface();
@@ -151,33 +143,32 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 							}
 						}
 					}
-				}
 			} catch (IllegalArgumentException e) {
 				log.info("JwtRequestFilter - Unable to get Jwt token", e);
 			} catch (CustomRuntimeException e) {
-
+				log.info("CustomRuntimeException {} ", e);
 				handleExpiredSession(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (UserBlockedException e) {
-
+				log.info("UserBlockedException {} ", e);
 				handleBlockedUser(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (SessionExpireException e) {
-
+				log.info("SessionExpireException {} ", e);
 				handleSessionExpireException(request, response, username, token, uniqueUserId, e);
 				return;
 			} catch (ExpiredJwtException e) {
+				log.info("ExpiredJwtException {} ", e);
 				handleExpiredJwtToken(request, response, token, uniqueUserId, e);
 				return;
 			} catch (DeviceNotApprovedException e) {
+				log.info("DeviceNotApprovedException {} ", e);
 				handleExpiredForDeviceNotApprovedException(request, response, token, uniqueUserId, e);
 				return;
 			} catch (MalformedJwtException e) {
 				log.info("JwtRequestFilter - Invalid jwt", e);
 			}
-		} else
-
-		{
+		} else {
 			log.info("JwtRequestFilter - Jwt token does not begin with Bearer");
 		}
 

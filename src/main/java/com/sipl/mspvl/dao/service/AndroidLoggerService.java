@@ -4,11 +4,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sipl.mspvl.dao.entities.AndroidInterface;
 import com.sipl.mspvl.dao.repositories.AndroidLoggerRepository;
 import com.sipl.mspvl.request.AndroidRequest;
 import com.sipl.mspvl.response.AndroidRequestApiResponse;
+import com.sipl.mspvl.utilites.IncomingMessageParser;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,6 +19,9 @@ public class AndroidLoggerService {
 	@Autowired
 	private AndroidLoggerRepository androidLoggerRepository;
 	
+	@Autowired  
+    private IncomingMessageParser incomingMessageParser;
+	
 	public AndroidRequestApiResponse addLog(AndroidRequest androidRequest) {
 		try {
 			AndroidInterface androidInterface = new AndroidInterface();
@@ -26,7 +29,7 @@ public class AndroidLoggerService {
 			log.info("Android Logs :" + androidRequest);
 			log.info("<< end >> Android Logs <<end>>");
 			androidInterface.setDeviceId(androidRequest.getDeviceId());
-			String requestDataJson = new ObjectMapper().writeValueAsString(androidRequest);
+			String requestDataJson = incomingMessageParser.parseObjectToJsonString(androidRequest);
 			androidInterface.setRequestData(requestDataJson);
 			androidLoggerRepository.save(androidInterface);
 			return new AndroidRequestApiResponse(androidRequest, null, HttpStatus.CREATED, "Android Logs Created", false);

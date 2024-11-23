@@ -13,7 +13,6 @@ import com.sipl.mspvl.dao.entities.AuditEntity;
 import com.sipl.mspvl.dao.entities.ModuleLine;
 import com.sipl.mspvl.dao.entities.OfflineTransaction;
 import com.sipl.mspvl.dao.entities.OfflineTransactionInterface;
-import com.sipl.mspvl.dao.repositories.ModuleLineMaster;
 import com.sipl.mspvl.dao.repositories.ModuleLineRepository;
 import com.sipl.mspvl.dao.repositories.OfflineTransactionInterfaceRepository;
 import com.sipl.mspvl.dao.repositories.OfflineTransactionRepository;
@@ -22,7 +21,7 @@ import com.sipl.mspvl.enums.ErrorStatusCodes;
 import com.sipl.mspvl.mappers.OfflineTransactionMapper;
 import com.sipl.mspvl.request.OfflineTransactionRequest;
 import com.sipl.mspvl.response.ApiResponseDTO;
-import com.sipl.mspvl.utilites.ConversionUtil;
+import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.utilites.ValidationUtils;
 
 import lombok.RequiredArgsConstructor;
@@ -36,8 +35,8 @@ public class OfflineTransactionServiceImpl implements OfflineTransactionService 
 	private final ValidationUtils validationUtils;
 	private final OfflineTransactionMapper offlineTransactionMapper;
 	private final OfflineTransactionRepository offlineTransactionRepository;
-	@Autowired
-	private ConversionUtil conversionUtil;
+//	private final ConversionUtil conversionUtil;
+	private final IncomingMessageParser incomingMessageParser;
 
 	@Autowired
 	private ModuleLineRepository moduleLineRepository;
@@ -47,17 +46,17 @@ public class OfflineTransactionServiceImpl implements OfflineTransactionService 
 	@Override
 	public ApiResponseDTO<?> addOfflineGradingTransactions(List<OfflineTransactionRequest> offlineTransactionRequest) {
 		try {
-			if (offlineTransactionRequest != null || !offlineTransactionRequest.isEmpty()) {
+			if(offlineTransactionRequest==null && offlineTransactionRequest.isEmpty()) {
+				return new ApiResponseDTO(null, null, HttpStatus.BAD_REQUEST,
+						"Getting null / empty response from Android", true, ErrorStatusCodes.NONE);
+			}
+			
 				OfflineTransactionInterface offlineTransactionInterface = new OfflineTransactionInterface();
 				offlineTransactionInterface
-						.setRequestObject(conversionUtil.getObjectAsJsonString(offlineTransactionRequest));
+						.setRequestObject(incomingMessageParser.parseObjectToJsonString(offlineTransactionRequest));
 				offlineTransactionInterface.setResponseTimestamp(LocalDateTime.now());
 				offlineTransactionInterface.setDeviceNameFromAndroid(offlineTransactionRequest.get(0).getDeviceName());
 				offlineTransactionInterfaceRepository.save(offlineTransactionInterface);
-			} else {
-				return new ApiResponseDTO(null, null, HttpStatus.BAD_REQUEST,
-						"Getting null / empty response from Android", false, ErrorStatusCodes.NONE);
-			}
 			validationUtils.validateDto(offlineTransactionRequest);
 			LocalDateTime startTime = LocalDateTime.now();
 			log.info("addOfflineGradingTransactions Enpoint Started at " + startTime);

@@ -1,5 +1,8 @@
 package com.sipl.mspvl.utilites;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -28,4 +31,11 @@ public class IncomingMessageParser {
 		log.info("Successfully parsed");
 		return dto;
 	}
+	
+    public String convertStackTraceAsString(Exception e) {
+    	log.info("convertStackTraceAsString");
+        StringWriter sw = new StringWriter();
+        e.printStackTrace(new PrintWriter(sw));
+        return sw.toString();
+    }
 }
