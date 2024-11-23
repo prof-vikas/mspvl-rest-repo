@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -26,13 +25,12 @@ public class RedisUserDetailsCacheService {
 
 	private final RedisTemplate<String, String> redisTemplateForToken;
 	private final ValueOperations<String, String> valueOperations;
+	private final ObjectMapper objectMapper;
 
-	@Autowired
-	private ObjectMapper objectMapper;
-
-	public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken) {
+	public RedisUserDetailsCacheService(RedisTemplate<String, String> redisTemplateForToken,ObjectMapper objectMapper) {
 		this.redisTemplateForToken = redisTemplateForToken;
 		this.valueOperations = redisTemplateForToken.opsForValue();
+		this.objectMapper=objectMapper;
 	}
 
 	public boolean isUserBlocked(String key) {

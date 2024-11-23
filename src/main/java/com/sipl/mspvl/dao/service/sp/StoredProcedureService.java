@@ -48,25 +48,43 @@ public class StoredProcedureService {
 		return null;
 	}
 
-	public SunSimulatorModuleTransaction getModuleTranscationForServer(String moduleSerialNumber,
-			String sunSimulatorServerName) throws SunSimualtorOfflineException {
-		final String spRestUrl = aspvlStoredProcedureRestServiceUrl + "/scan/" + moduleSerialNumber + "/"
-				+ sunSimulatorServerName;
-		log.info("Calling stored procedure rest service: " + spRestUrl);
-		final SunSimulatorModuleTransactionApiResponse sunSimulatorModuleTransactionApiResponseFetchedBySp = restTemplate
-				.getForObject(spRestUrl, SunSimulatorModuleTransactionApiResponse.class);
-		log.info("Response from stored procedure service: " + sunSimulatorModuleTransactionApiResponseFetchedBySp);
+	public SunSimulatorModuleTransaction getModuleTranscationForServer(String moduleSerialNumber,  
+			String sunSimulatorServerName) throws SunSimualtorOfflineException,Exception {  
+		log.info("<<start>>getModuleTranscationForServer<<start>>");  
+		log.debug("getModuleTranscationForServer for moduleSerialNumber: {}, sunSimulatorServerName: {}", moduleSerialNumber, sunSimulatorServerName);  
+		try {  
+			final String spRestUrl = aspvlStoredProcedureRestServiceUrl + "/scan/" + moduleSerialNumber + "/"  
+					+ sunSimulatorServerName;  
+			log.info("Calling stored procedure rest service: {}", spRestUrl);  
+			final SunSimulatorModuleTransactionApiResponse sunSimulatorModuleTransactionApiResponseFetchedBySp = restTemplate  
+					.getForObject(spRestUrl, SunSimulatorModuleTransactionApiResponse.class);  
+			log.info("Response from stored procedure service: {}", sunSimulatorModuleTransactionApiResponseFetchedBySp);  
 
-		if (!sunSimulatorModuleTransactionApiResponseFetchedBySp.isError()
-				&& sunSimulatorModuleTransactionApiResponseFetchedBySp.getStatus() == HttpStatus.OK)
-			return sunSimulatorModuleTransactionApiResponseFetchedBySp.getSunSimulatorModuleTransaction();
-		else if (sunSimulatorModuleTransactionApiResponseFetchedBySp.isError()
-				&& sunSimulatorModuleTransactionApiResponseFetchedBySp.getStatus() != HttpStatus.OK)
-			throw new SunSimualtorOfflineException("Sun Simulator offline: " + sunSimulatorServerName);
+			if (!sunSimulatorModuleTransactionApiResponseFetchedBySp.isError()  
+					&& sunSimulatorModuleTransactionApiResponseFetchedBySp.getStatus() == HttpStatus.OK) {  
+				log.info("Response from stored procedure service: {}", sunSimulatorModuleTransactionApiResponseFetchedBySp);  
+				return sunSimulatorModuleTransactionApiResponseFetchedBySp.getSunSimulatorModuleTransaction();  
+			} else if (sunSimulatorModuleTransactionApiResponseFetchedBySp.isError()  
+					&& sunSimulatorModuleTransactionApiResponseFetchedBySp.getStatus() != HttpStatus.OK) {  
+				log.error("Sun Simulator offline: {}", sunSimulatorServerName);  
+				throw new SunSimualtorOfflineException("Sun Simulator offline: " + sunSimulatorServerName);  
+			}  
 
-		return null;
+			log.info("Returning null response");  
+			return null;  
+		} catch (SunSimualtorOfflineException e) {  
+			log.error("SunSimualtorOfflineException: {} ", e.getMessage());  
+			log.error("SunSimualtorOfflineException occurred: {}", e);  
+			throw e;  
+		} catch (Exception e) {  
+			log.error("Exception: {}", e.getMessage());  
+			log.error("Exception occurred: {}", e);  
+			throw e;  
+		} finally {  
+			log.info("<<end>>getModuleTranscationForServer<<end>>");  
+		}  
 	}
-
+	
 	public Map<String, Integer> getTransactionSummary(int hours) {
 		final List<SunSimulator> sunSimulators = (List<SunSimulator>) sunSimulatorRespository.findAll();
 		final String spRestUrl = aspvlStoredProcedureRestServiceUrl + "/dashboard/summary/" + hours;

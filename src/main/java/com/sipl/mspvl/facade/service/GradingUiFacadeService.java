@@ -69,8 +69,7 @@ import com.sipl.mspvl.response.TransactionApiResponse;
 import com.sipl.mspvl.response.TransactionForBarcodeScanPageApiResponse;
 import com.sipl.mspvl.response.TransactionPageApiResponse;
 import com.sipl.mspvl.utilites.AsyncProcessor;
-import com.sipl.mspvl.utilites.ConversionUtil;
-import com.sipl.mspvl.utilites.ValidationUtils;
+import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.validator.SAPValidator;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
@@ -175,8 +174,11 @@ public class GradingUiFacadeService {
 	@Value("${aspvl.sp.rest-service.url}")
 	private String spresponse;
 
+//	@Autowired
+//	private ConversionUtil conversionUtil;
+	
 	@Autowired
-	private ConversionUtil conversionUtil;
+    private IncomingMessageParser incomingMessageParser;
 
 
 	@Autowired
@@ -185,71 +187,75 @@ public class GradingUiFacadeService {
 	@Autowired
 	private SunSimulatorErrorLogsRepositroy sunSimulatorErrorLogsRepositroy;
 
-	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
-			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
-		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");
-		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);
-		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
-				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
-						moduleScanRequest.getModuleLineName());
-		log.info("Sun Simualtor list for module line: " + moduleScanRequest.getModuleLineId() + ", respone: "
-				+ sunSimulatorsList);
-		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
-		List<String> listOfOfflineSunSimulators = new ArrayList<>();
-		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();
-		SunSimulatorErrorLogs errorLogEntity = new SunSimulatorErrorLogs();
-		log.info("Registering Interface Information");
-		log.info("Validating Request Dto");
-		//validationUtils.validateDto(moduleScanRequest);
-		log.info("Getting Sun Simulator Details from SP");
-		for (SunSimulator sunSimulator : sunSimulatorsList) {
-			try {
-				if (sunSimulator.isSunSimulatorOnline()) {
-					log.info("Calling stored procedure with ModuleSerialNumber: "
-							+ moduleScanRequest.getModuleSerialNumber() + ", SunSimulatorServerName: "
-							+ sunSimulator.getServerName());
-					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
-							+ sunSimulator.getServerName();
-					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
-							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
-									sunSimulator.getServerName());
-					sunSimulatorInterface.setRequestUrl(spRestUrl);
-					sunSimulatorInterface.setRequestId(generateRequestId("SE"));
-					sunSimulatorInterface.setRequestObject(conversionUtil.getObjectAsJsonString(moduleScanRequest));
-					sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);
-					log.info("Response from SP: " + sunSimulatorModuleTransaction);
-					if (null != sunSimulatorModuleTransaction) {
-						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
-						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
-						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
-						log.info(
-								"Sun Simulator Module Transaction added to the list: " + sunSimulatorModuleTransaction);
-						sunSimulatorInterface
-								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
-						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
-						sunSimulatorInterface.setStatus(RequestStatus.SUCCESSFUL);
-					} else {
-						sunSimulatorInterface
-								.setResponseObject(conversionUtil.getObjectAsJsonString(sunSimulatorModuleTransaction));
-						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
-						sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-					}
-					sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
-				} else {
-					listOfOfflineSunSimulators.add(sunSimulator.getName());
-					log.debug("Sun Simulator: " + sunSimulator.getName() + " is offline");
-				}
-				// continue;
-			} catch (ConstraintViolationException cve) {
-				log.error("Validation error: {}", cve.getMessage());
-				log.error("ConstraintViolationException occurred: {}", cve);
-				handleException(sunSimulatorInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
-						ErrorStatusCodes.VALIDATION_ERROR);
-				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());
-				sunSimulatorInterface.setStatus(RequestStatus.SEND_FAILED);
-				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);
-				return Optional.empty();
-			} catch (SunSimualtorOfflineException ssoe) {
+	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(  
+			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {  
+		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");  
+		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);  
+
+		// Additional logs  
+		log.info("Fetching Sun Simulators for module line: {}, module line name: {}", moduleScanRequest.getModuleLineId(), moduleScanRequest.getModuleLineName());  
+
+		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository  
+				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),  
+						moduleScanRequest.getModuleLineName());  
+		log.info("Sun Simulator list for module line: {}, response: {}", moduleScanRequest.getModuleLineId(), sunSimulatorsList);  
+
+		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();  
+		List<String> listOfOfflineSunSimulators = new ArrayList<>();  
+		SunSimulatorInterface sunSimulatorInterface = new SunSimulatorInterface();  
+		SunSimulatorErrorLogs errorLogEntity = new SunSimulatorErrorLogs();  
+		log.info("Registering Interface Information");  
+		log.info("Validating Request Dto");  
+		//validationUtils.validateDto(moduleScanRequest);  
+		log.info("Getting Sun Simulator Details from SP");  
+
+		for (SunSimulator sunSimulator : sunSimulatorsList) {  
+			try {  
+				if (sunSimulator.isSunSimulatorOnline()) {  
+					log.info("Calling stored procedure with ModuleSerialNumber: {}, SunSimulatorServerName: {}", moduleScanRequest.getModuleSerialNumber(), sunSimulator.getServerName());  
+					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"  
+							+ sunSimulator.getServerName();  
+					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService  
+							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),  
+									sunSimulator.getServerName());  
+					sunSimulatorInterface.setRequestUrl(spRestUrl);  
+					sunSimulatorInterface.setRequestId(generateRequestId("SE"));  
+					sunSimulatorInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(moduleScanRequest));  
+					sunSimulatorInterface = registerInterfaceInformation(sunSimulatorInterface);  
+					log.info("Response from SP: {}", sunSimulatorModuleTransaction);  
+					if (null != sunSimulatorModuleTransaction) {  
+						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());  
+						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());  
+						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);  
+						log.info("Sun Simulator Module Transaction added to the list: {}", sunSimulatorModuleTransaction);  
+						sunSimulatorInterface  
+								.setResponseObject(incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));  
+						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());  
+						sunSimulatorInterface.setStatus(RequestStatus.SUCCESSFUL);  
+					} else {  
+						sunSimulatorInterface  
+								.setResponseObject(incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));  
+						sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());  
+						sunSimulatorInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
+					}  
+					sunSimulatorInterfaceRepository.save(sunSimulatorInterface);  
+				} else {  
+					listOfOfflineSunSimulators.add(sunSimulator.getName());  
+					log.debug("Sun Simulator: {} is offline", sunSimulator.getName());  
+				}  
+				// continue;  
+			} catch (ConstraintViolationException cve) {  
+				log.error("Validation error: {}", cve.getMessage());  
+				log.error("ConstraintViolationException occurred: {}", cve);  
+				handleException(sunSimulatorInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,  
+						ErrorStatusCodes.VALIDATION_ERROR);  
+				sunSimulatorInterface.setResponseTimestamp(LocalDateTime.now());  
+				sunSimulatorInterface.setStatus(RequestStatus.SEND_FAILED);  
+				sunSimulatorInterfaceRepository.save(sunSimulatorInterface);  
+				return Optional.empty();  
+			} catch (SunSimualtorOfflineException ssoe) {  
+				log.error("SunSimualtorOfflineException: {} ", ssoe.getMessage());  
+				log.error("SunSimualtorOfflineException {} ", ssoe);  
 				listOfOfflineSunSimulators.add(sunSimulator.getName());
 				handleException(sunSimulatorInterface, errorLogEntity, ssoe, HttpStatus.EXPECTATION_FAILED,
 						ErrorStatusCodes.NOT_FOUND);
@@ -348,7 +354,7 @@ public class GradingUiFacadeService {
 		log.info("Logging Error");
 		errorLogEntity.setMessage(e.getMessage());
 		errorLogEntity.setRequestId(requestId);
-		errorLogEntity.setStackTrace(conversionUtil.convertStackTraceAsString(e));
+		errorLogEntity.setStackTrace(incomingMessageParser.convertStackTraceAsString(e));
 		errorLogEntity.setErrorStatusCode(errorCode);
 		errorLogEntity.setClassName(this.getClass().getSimpleName());
 		setAuditFields(errorLogEntity);

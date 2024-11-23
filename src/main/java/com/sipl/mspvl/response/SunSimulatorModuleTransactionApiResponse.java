@@ -7,12 +7,17 @@ import org.springframework.http.HttpStatus;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
 
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
-@NoArgsConstructor
+
+@Getter
+@Setter
+@ToString
 @AllArgsConstructor
-@Data
+@NoArgsConstructor
 public class SunSimulatorModuleTransactionApiResponse implements Serializable{
 	private static final long serialVersionUID = 1L;
     private SunSimulatorModuleTransaction sunSimulatorModuleTransaction;
