@@ -160,7 +160,6 @@ public class SAPValidatorImpl implements SAPValidator {
 //	        factory.setReadTimeout(3000); 
 	        String sapCallingURL;  
 	        if (!mockApi) {  
-                restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));  
 	            sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");  
 	        } else {  
 	            sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/" + barcode;  

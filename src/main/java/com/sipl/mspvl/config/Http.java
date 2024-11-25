@@ -13,9 +13,11 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.ssl.SSLContextBuilder;
 import org.apache.http.ssl.TrustStrategy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.web.client.RestTemplate;
 
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +25,14 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Configuration
 public class Http {
+	
+	@Value("${SAPUsername}")
+	private String SAPUsername;
+
+	@Value("${SAPPassword}")
+	private String SAPPassword;
+	
+	
 	@Bean  
 	public RestTemplate restTemplate() throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {  
 	    log.info("Creating instance of RestTemplate with ignore certificate verification");  
@@ -46,21 +56,25 @@ public class Http {
 	    return new RestTemplate(requestFactory);  
 	}
 	
-	@Bean("sapRestTemplate")
-	public RestTemplate restTemplateWithTimeoutAndSSL() throws Exception {
-	    TrustStrategy acceptingTrustStrategy = (certChain, authType) -> true;
+	@Bean("sapRestTemplate")  
+	public RestTemplate restTemplateWithTimeoutAndSSL() throws Exception {  
+	    TrustStrategy acceptingTrustStrategy = (certChain, authType) -> true;  
 
-	    SSLContext sslContext = SSLContextBuilder.create()
-	            .loadTrustMaterial(null, acceptingTrustStrategy)
-	            .build();
+	    SSLContext sslContext = SSLContextBuilder.create()  
+	            .loadTrustMaterial(null, acceptingTrustStrategy)  
+	            .build();  
 
-	    CloseableHttpClient httpClient = HttpClients.custom()
-	            .setSslcontext(sslContext)
-	            .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
-	            .build();
-	    HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);
-	    requestFactory.setConnectTimeout(5000); // 5 seconds connection timeout
+	    CloseableHttpClient httpClient = HttpClients.custom()  
+	            .setSslcontext(sslContext)  
+	            .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)  
+	            .build();  
+	    HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);  
+	    requestFactory.setConnectTimeout(5000); // 5 seconds connection timeout  
 	    requestFactory.setReadTimeout(5000);    
-	    return new RestTemplate(requestFactory);
-	}
+
+	    RestTemplate restTemplate = new RestTemplate(requestFactory);  
+	    log.info("<<<<<<<Creating Basic Auth object>>>>>>>");
+	    restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));  
+	    return restTemplate;  
+	}  
 }
