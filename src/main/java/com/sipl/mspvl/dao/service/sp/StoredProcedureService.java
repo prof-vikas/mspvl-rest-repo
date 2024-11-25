@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import com.sipl.mspvl.config.LogThirdPartyApiCall;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.service.sp.model.DashboardTransaction;
@@ -48,6 +49,7 @@ public class StoredProcedureService {
 		return null;
 	}
 
+	@LogThirdPartyApiCall
 	public SunSimulatorModuleTransaction getModuleTranscationForServer(String moduleSerialNumber,  
 			String sunSimulatorServerName) throws SunSimualtorOfflineException,Exception {  
 		log.info("<<start>>getModuleTranscationForServer<<start>>");  

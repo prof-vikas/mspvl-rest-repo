@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.sipl.mspvl.config.LogThirdPartyApiCall;
 import com.sipl.mspvl.dao.entities.AuditEntity;
 import com.sipl.mspvl.dao.entities.SAPInterface;
 import com.sipl.mspvl.dao.entities.SAPInterfaceErrorLogEntity;
@@ -150,6 +151,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	    return Optional.empty();   
 	}  
 
+	@LogThirdPartyApiCall
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) throws JsonProcessingException {  
 	    SAPInterface sapInterface = new SAPInterface();  
 	    SAPInterfaceErrorLogEntity errorLogEntity = new SAPInterfaceErrorLogEntity();  
