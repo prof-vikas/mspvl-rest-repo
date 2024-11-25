@@ -6,11 +6,11 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -79,7 +79,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	
 	private final IncomingMessageParser incomingMessageParser;
 
-	public SAPValidatorImpl(IncomingMessageParser incomingMessageParser, RestTemplate restTemplate,
+	public SAPValidatorImpl(IncomingMessageParser incomingMessageParser,@Qualifier("sapRestTemplate") RestTemplate restTemplate,
 			SAPInterfaceErrorLogEntityRepository interfaceErrorLogEntityRepository,
 			ModuleScanResponseMapper moduleScanResponseMapper, TransactionRespository transactionRespository) {
 		this.incomingMessageParser = incomingMessageParser;
@@ -155,12 +155,11 @@ public class SAPValidatorImpl implements SAPValidator {
 	    SAPInterfaceErrorLogEntity errorLogEntity = new SAPInterfaceErrorLogEntity();  
 	    try {  
 	        log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: Barcode: {}", barcode);  
-	        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();  
-	        factory.setConnectTimeout(3000);
-	        factory.setReadTimeout(3000); 
+//	        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();  
+//	        factory.setConnectTimeout(3000);
+//	        factory.setReadTimeout(3000); 
 	        String sapCallingURL;  
 	        if (!mockApi) {  
-                restTemplate.getInterceptors().add(new BasicAuthenticationInterceptor(SAPUsername, SAPPassword));  
 	            sapCallingURL = SAPUrl.concat("('" + barcode + "')" + "?$format=json");  
 	        } else {  
 	            sapCallingURL = "https://solar.app.surajinformatics.in/sap-mock-api/sap/opu/odata/sap/ZPP_HU_ASSG_SUN_SIM_SRV/Get_HUDetailSet/" + barcode;  
