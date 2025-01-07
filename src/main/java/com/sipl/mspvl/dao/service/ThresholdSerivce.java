@@ -67,7 +67,7 @@ public class ThresholdSerivce {
 		return new ThresholdApiResponse(null, HttpStatus.OK, "Threshold Value Not Updated Successfully", true);
 	}
 
-	@Cacheable(value = "GetThresholdParameterForMSPVL")
+	@Cacheable(value = "ThresholdParameterForMSPVL")
 	public ThresholdApiResponse getThresholdParameters() {
 		log.info("<<start>>getThresholdParameters<<start>>");
 		try {

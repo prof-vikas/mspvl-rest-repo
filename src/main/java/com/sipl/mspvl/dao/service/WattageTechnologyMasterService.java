@@ -58,8 +58,8 @@ public class WattageTechnologyMasterService {
 		true);
     }
 
-    @CacheEvict(value = { "getAllTechWattageCacheForMspvl", "uniqueWattagesCache",
-	    "uniqueTechnologiesCache" }, allEntries = true)
+    @CacheEvict(value = { "getUniqueWattagesForMspvl", "getUniqueTechnologiesForMspvl","getUniqueWattagesForMspvl",
+    	    "getAllTechWattageCacheForMspvl" }, allEntries = true)
     public WattageTechnologyMasterApiResponse addWattageAndTechnology(
 	    WattageTechnologyMasterDto wattageTechnologyMasterDto) {
 	log.info("<<start>>addWattageAndTechnology<<start>>");
@@ -95,7 +95,7 @@ public class WattageTechnologyMasterService {
 		true);
     }
 
-    @Cacheable("uniqueWattagesCacheForMspvl")
+    @Cacheable("getUniqueWattagesForMspvl")
     public WattageApiResponse getUniqueWattages() {
 	log.info("<<start>>getUniqueWattages<<start>>");
 	try {
@@ -119,7 +119,7 @@ public class WattageTechnologyMasterService {
 	return new WattageApiResponse(null, HttpStatus.INTERNAL_SERVER_ERROR, "Server Error", true);
     }
 
-    @Cacheable("uniqueTechnologiesCacheForMspvl")
+    @Cacheable("getUniqueTechnologiesForMspvl")
     public TechnologyApiResponse getUniqueTechnologies() {
 	log.info("<<start>>getUniqueTechnologies<<start>>");
 	try {
