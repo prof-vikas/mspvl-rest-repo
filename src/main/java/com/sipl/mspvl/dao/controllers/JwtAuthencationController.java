@@ -1,5 +1,7 @@
 package com.sipl.mspvl.dao.controllers;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,5 +17,6 @@ import com.sipl.mspvl.response.JwtAuthResponse;
 public interface JwtAuthencationController {
 
 	@PostMapping("/login")
-	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) throws Exception;
+	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request, HttpServletRequest httpRequest)
+			throws Exception;
 }

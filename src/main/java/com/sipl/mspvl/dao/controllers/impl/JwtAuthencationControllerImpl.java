@@ -3,6 +3,8 @@ package com.sipl.mspvl.dao.controllers.impl;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import javax.servlet.http.HttpServletRequest;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -90,7 +92,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	// change naming convention to userID
 	// Remove userPassword
 	@Override
-	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request) {
+	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request, HttpServletRequest httpRequest) {
 		// Load user details from the UserDetailsService
 		try {
 			log.info("Jwt Request is {} ", request);
@@ -109,6 +111,12 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 				}
 				return new JwtAuthResponse(null, null, message, HttpStatus.UNAUTHORIZED, true);
 			}
+			String clientIp = httpRequest.getRemoteAddr();
+			String xForwardedFor = httpRequest.getHeader("X-Forwarded-For");
+			if (xForwardedFor != null) {
+				clientIp = xForwardedFor.split(",")[0];
+			}
+			log.info("clientIp is  {} ", clientIp);
 			// Retrieve the user entity from the database
 			Optional<User> optionalUser = userRespository.findByActiveUserName(request.getUserName());
 			if (!optionalUser.isPresent()) {
@@ -156,9 +164,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							deviceRepository.save(deviceMaster);
 							request.setLastActivityTime(LocalDateTime.now());
 							request.setCacheExpirationTime(LocalDateTime.now().plusMinutes(sessionTimeOut));
-							updateRequestSessionForAndroid(user, deviceMaster.getDeviceName());
 							userDto.setDeviceName(deviceMaster.getDeviceName());
 							userDto.setPassword(null);
+							updateRequestSessionForAndroid(user, deviceMaster.getDeviceName(), clientIp);
 							storeUserSession(userDetails.getUsername(), request);
 							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
 									false);
@@ -185,7 +193,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 						}
 					}
 				}
-				updateRequestSession(request, user);
+				updateRequestSession(request, user, clientIp);
 				storeUserSession(userDetails.getUsername(), request);
 				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
 						HttpStatus.OK, false);
@@ -200,23 +208,23 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
 	}
 
-	private void updateRequestSessionForAndroid(User user, String deviceName) {
+	private void updateRequestSessionForAndroid(User user, String deviceName, String clientIp) {
 		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
 		// request.setLastActivityTime(now);
 		userInterface.setLoginTime(now);
 		userInterface.setUser(user);
 		userInterface.setDeviceName(deviceName);
-//		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
-//		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
+		userInterface.setIpAddress(clientIp);
 		userInterfaceRepository.save(userInterface);
 	}
 
-	private void updateRequestSession(JwtRequest request, User user) {
+	private void updateRequestSession(JwtRequest request, User user,String clientIp) {
 		UserInterface userInterface = new UserInterface();
 		LocalDateTime now = LocalDateTime.now();
 		request.setLastActivityTime(now);
 		userInterface.setLoginTime(now);
+		userInterface.setIpAddress(clientIp);
 		userInterface.setUser(user);
 		request.setCacheExpirationTime(now.plusMinutes(sessionTimeOut));
 		log.info("CacheExpirationTime" + request.getCacheExpirationTime());
@@ -259,15 +267,16 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	private boolean validateCaptchaValue(String userName, String captchaValue) {
 		log.info("Starting CAPTCHA validation for user: {}", userName);
-//		String pattern = userName + "_.*";
 		String uniqueUserId = projectName + userName;
 		String captchaValueFromCache = redisUserDetailsCacheService.getCaptchaValue(uniqueUserId);
-		log.info("Fetched CAPTCHA value from cache: {}", captchaValueFromCache);
+		log.info("Fetched CAPTCHA value from cache: '{}'", captchaValueFromCache);
+		log.info("User-entered CAPTCHA value: '{}'", captchaValue);
+		String captcha = uniqueUserId + "_" + captchaValue;
 		if (captchaValueFromCache == null) {
-			log.info("No CAPTCHA value found in cache for pattern: {}", userName);
+			log.info("No CAPTCHA value found in cache for user: {}", userName);
 			return false;
 		}
-		boolean isValid = captchaValueFromCache.contains(captchaValue);
+		boolean isValid = captchaValueFromCache.trim().equals(captcha.trim());
 		log.info("CAPTCHA validation result for user {}: {}", userName, isValid);
 		return isValid;
 	}

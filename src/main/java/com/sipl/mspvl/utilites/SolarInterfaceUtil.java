@@ -6,8 +6,8 @@ import java.util.Random;
 import org.springframework.stereotype.Component;
 
 import com.sipl.mspvl.dao.entities.AuditEntity;
-import com.sipl.mspvl.dao.entities.SAPInterface;
-import com.sipl.mspvl.dao.entities.SAPInterfaceErrorLogEntity;
+import com.sipl.mspvl.dao.entities.CommonInterface;
+import com.sipl.mspvl.dao.entities.ErrorLogEntity;
 
 @Component
 public class SolarInterfaceUtil {
@@ -23,13 +23,13 @@ public class SolarInterfaceUtil {
 		auditEntity.setModifiedTime(now);
 	}
 
-	public static void setAuditFieldsForSAP(SAPInterface sapInterface) {
+	public static void setAuditFieldsForSAP(CommonInterface sapInterface) {
 		AuditEntity auditEntity = new AuditEntity();
 		setAuditFields(auditEntity);
 		sapInterface.setAuditEntity(auditEntity);
 	}
 	
-	public static void setAuditFieldsForSAP(SAPInterfaceErrorLogEntity errorLogEntity) {
+	public static void setAuditFieldsForSAP(ErrorLogEntity errorLogEntity) {
 		AuditEntity auditEntity = new AuditEntity();
 		setAuditFields(auditEntity);
 		errorLogEntity.setAuditEntity(auditEntity);
