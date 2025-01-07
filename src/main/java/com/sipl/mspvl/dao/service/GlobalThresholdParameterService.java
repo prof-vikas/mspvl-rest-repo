@@ -81,7 +81,7 @@ public class GlobalThresholdParameterService {
 				"GlobalThreshold Value Not Updated Successfully", true);
 	}
 
-	
+	@CacheEvict(value = "GlobalThresholdParameterForMSPVL")	
 	public GlobalThresholdParameterApiResponse getGlobalThresholdParametersValue() {
 		log.info("<<start>>getGlobalThresholdParametersValue<<start>>");
 		try {

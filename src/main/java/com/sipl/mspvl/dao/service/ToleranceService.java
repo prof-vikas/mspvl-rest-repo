@@ -50,7 +50,7 @@ public class ToleranceService {
     }
 
     @Transactional
-    @CacheEvict(value = "ToleranceServiceForMSPVLupdateThresholdTolerance",allEntries = true)
+    @CacheEvict(value = "ToleranceServiceForMSPVL", allEntries = true)
     public ToleranceApiResponse updateThresholdTolerance(ToleranceDto toleranceDto) {
 	log.info("<<start>>updateThresholdTolerance<<start>>");
 	try {
