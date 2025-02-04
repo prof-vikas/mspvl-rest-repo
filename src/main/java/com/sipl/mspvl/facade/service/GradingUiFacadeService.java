@@ -66,6 +66,7 @@ import com.sipl.mspvl.dao.repositories.SapStatusRepository;
 import com.sipl.mspvl.dao.repositories.SettingsRepository;
 import com.sipl.mspvl.dao.repositories.SunSimulatorRespository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
+import com.sipl.mspvl.dao.repositories.VisualDefectCodeRespository;
 import com.sipl.mspvl.dao.service.sp.StoredProcedureService;
 import com.sipl.mspvl.dtos.TransactionDto;
 import com.sipl.mspvl.dtos.TransactionForBarcodeScanPage;
@@ -206,7 +207,8 @@ public class GradingUiFacadeService {
 
 	@Autowired
 	private RequestTypeRepository requestTypeRepository;
-
+	@Autowired
+	private VisualDefectCodeRespository visualDefectCodeRespository;
 	private final RestTemplate restTemplate;
 	private final SettingsRepository settingsRepository;
 	private static final String SETTINGS_KEY = "PostSapApi";
@@ -763,9 +765,12 @@ public class GradingUiFacadeService {
 		rowData.put("id", transaction.getId());
 		rowData.put("trans_id", transaction.getId());
 		rowData.put("module_no", transaction.getBarcode());
-		rowData.put("grade", transaction.getGrade() != null ? transaction.getGrade().getId() : "NA");
-		rowData.put("vis_code",
-				transaction.getVisualDefectCode() != null ? transaction.getVisualDefectCode().getId() : "NA");
+		Integer grade = transaction.getGrade().getId();
+		Grade gradeName = gradeRespository.findByIdForSap(grade);
+		rowData.put("grade", transaction.getGrade() != null ? gradeName.getName() : "NA");
+		Integer visualDefectCode = transaction.getVisualDefectCode().getId();
+		VisualDefectCode visualDefectCodeName = visualDefectCodeRespository.findByVisualDefectCodeId(visualDefectCode);
+		rowData.put("vis_code", transaction.getVisualDefectCode() != null ? visualDefectCodeName.getCode() : "NA");
 		rowData.put("visual_defect_location",
 				transaction.getVisualDefectLocation() != null ? transaction.getVisualDefectLocation() : "NA");
 		rowData.put("el_defect_location",
@@ -788,7 +793,11 @@ public class GradingUiFacadeService {
 		rowData.put("ambient_temp", transaction.getAmbientTemp());
 		rowData.put("cell_area", transaction.getCellArea());
 		rowData.put("class_label", transaction.getClassLabel());
-		rowData.put("rfid_status", transaction.getIsRfidSet());
+		if (transaction.getIsRfidSet() == true) {
+			rowData.put("rfid_status", "YES");
+		} else {
+			rowData.put("rfid_status", "NUL");
+		}
 		rowData.put("machine_name", transaction.getSunSimulator().getName());
 		rowData.put("operator_name", transaction.getUser().getUserId());
 		LocalDateTime creationTime = transaction.getCreationTime();
