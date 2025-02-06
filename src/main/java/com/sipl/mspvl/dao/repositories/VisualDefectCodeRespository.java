@@ -13,4 +13,7 @@ public interface VisualDefectCodeRespository extends CrudRepository<VisualDefect
 
     @Query("select v from VisualDefectCode v where v.code=?1")
     VisualDefectCode fetchVisualDefectCodeByCodeName(String code);
+
+    @Query("select v from VisualDefectCode v where v.id=?1 and v.active =true")
+	VisualDefectCode findByVisualDefectCodeId(Integer visualDefectCode);
 }

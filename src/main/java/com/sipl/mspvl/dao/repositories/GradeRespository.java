@@ -28,4 +28,7 @@ public interface GradeRespository extends JpaRepository<Grade, Long> {
 
 	@Query("select g from Grade g where g.name='F'")
 	Grade getFailedGradeName();
+
+	@Query("select g from Grade g where g.id=?1 and g.active =true")
+	Grade findByIdForSap(Integer grade);
 }
