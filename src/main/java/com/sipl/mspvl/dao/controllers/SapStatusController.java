@@ -1,5 +1,6 @@
 package com.sipl.mspvl.dao.controllers;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 
 import org.springframework.data.domain.Page;
@@ -29,9 +30,11 @@ public interface SapStatusController {
 	ResponseEntity<SAPStatusApiResponse> getSapStatus();
 	
 	@GetMapping("/get-moduleSerialNumber-pagination/")
-	public ResponseEntity<Page<CommonInterface>> searchSAPInterfaces(@RequestParam(required = false) String barcode,
-			@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") Date startDate,
-			@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") Date endDate, @RequestParam(defaultValue = "0") int page,
-			@RequestParam(required = false) Integer requestTypeId,
-			@RequestParam(defaultValue = "10") int size);
+	public ResponseEntity<Page<CommonInterface>> searchSAPInterfaces(
+	        @RequestParam(required = false) String barcode,
+	        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+	        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+	        @RequestParam(defaultValue = "0") int page,
+	        @RequestParam(required = false) Integer requestTypeId,
+	        @RequestParam(defaultValue = "10") int size);
 }

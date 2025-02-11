@@ -14,4 +14,7 @@ public interface ElectricalDefectCodeRespository extends CrudRepository<Electric
 
     @Query("select e from ElectricalDefectCode e where e.code=?1")
     ElectricalDefectCode findElectricalDefectByCode(String code);
+
+	 @Query("select e from ElectricalDefectCode e where e.id=?1 and e.active =true")
+	ElectricalDefectCode findByElectrcalDefectCodeId(Integer electricalDefectCode);
 }
