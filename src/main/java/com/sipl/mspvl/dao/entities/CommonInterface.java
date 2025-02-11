@@ -71,7 +71,7 @@ public class CommonInterface {
 	private short retryCount = 0;
 
 	@Column
-	private short maxRetryCount = 5;
+	private short maxRetryCount = 30;
 
 	@Column(columnDefinition = "NVARCHAR(500)")
 	private String requestUrl;

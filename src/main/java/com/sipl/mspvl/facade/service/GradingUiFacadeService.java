@@ -57,6 +57,7 @@ import com.sipl.mspvl.dao.entities.Transaction;
 import com.sipl.mspvl.dao.entities.User;
 import com.sipl.mspvl.dao.entities.VisualDefectCode;
 import com.sipl.mspvl.dao.repositories.CommonInterfaceRepository;
+import com.sipl.mspvl.dao.repositories.ElectricalDefectCodeRespository;
 import com.sipl.mspvl.dao.repositories.ErrorLogEntityRepository;
 import com.sipl.mspvl.dao.repositories.GlobalThresholdParameterRepository;
 import com.sipl.mspvl.dao.repositories.GradeRespository;
@@ -207,6 +208,10 @@ public class GradingUiFacadeService {
 
 	@Autowired
 	private RequestTypeRepository requestTypeRepository;
+	
+	@Autowired
+	private ElectricalDefectCodeRespository electricalDefectCodeRespository;
+	
 	@Autowired
 	private VisualDefectCodeRespository visualDefectCodeRespository;
 	private final RestTemplate restTemplate;
@@ -659,6 +664,11 @@ public class GradingUiFacadeService {
 				commonInterface.setBarcode(gradingSubmitRequest.getModuleSerialNumber());
 				Settings settings = settingsRepository.findBySettingKeyForSubmitGradingInput(settingsKey)
 						.orElseThrow(() -> new EntityNotFoundException("settings key not found"));
+				if (!settings.isEnabled()) {
+					log.info("Skipping CommonInterface save as settings are disabled.");
+					return new GradingSubmitApiResponse(gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK,
+							"Transaction submitted successfully", false);
+				}
 				ResponseEntity<String> sapResponse = callSapApi(jsonPayload, settings);
 				commonInterface.setRequestUrl(settings.getUrl());
 				if (sapResponse.getStatusCode().is2xxSuccessful()) {
@@ -767,16 +777,18 @@ public class GradingUiFacadeService {
 		rowData.put("module_no", transaction.getBarcode());
 		Integer grade = transaction.getGrade().getId();
 		Grade gradeName = gradeRespository.findByIdForSap(grade);
-		rowData.put("grade", transaction.getGrade() != null ? gradeName.getName() : "NA");
+		rowData.put("grade", transaction.getGrade() != null ? gradeName.getName(): "NA");
 		Integer visualDefectCode = transaction.getVisualDefectCode().getId();
 		VisualDefectCode visualDefectCodeName = visualDefectCodeRespository.findByVisualDefectCodeId(visualDefectCode);
-		rowData.put("vis_code", transaction.getVisualDefectCode() != null ? visualDefectCodeName.getCode() : "NA");
+		rowData.put("vis_code", transaction.getVisualDefectCode() != null ? visualDefectCodeName.getDescription() : "NA");
 		rowData.put("visual_defect_location",
 				transaction.getVisualDefectLocation() != null ? transaction.getVisualDefectLocation() : "NA");
 		rowData.put("el_defect_location",
 				transaction.getElDefectLocation() != null ? transaction.getElDefectLocation() : "NA");
 		rowData.put("remark1", transaction.getRemark1() != null ? transaction.getRemark1() : "NA");
-		rowData.put("remark2", transaction.getRemark2() != null ? transaction.getRemark2() : "NA");
+		Integer electricalDefectCode = transaction.getElectricalDefectCode().getId();
+		ElectricalDefectCode electricalDefectCodeName=electricalDefectCodeRespository.findByElectrcalDefectCodeId(electricalDefectCode);
+		rowData.put("remark2",  transaction.getElectricalDefectCode() != null ?  electricalDefectCodeName.getDescription() : "NA");
 		rowData.put("work_shift", "1");
 		rowData.put("pmax", transaction.getPMax());
 		rowData.put("voc", transaction.getVoc());
@@ -817,51 +829,8 @@ public class GradingUiFacadeService {
 			log.error("Error while converting transaction data to JSON: ", e);
 			throw new RuntimeException("Failed to prepare JSON payload", e);
 		}
-
 	}
-//		log.info("<<start>>submitGradingInput<<start>>");
-//		try {
-//			log.info("submitGradingInput " + gradingSubmitRequest.getModuleSerialNumber());
-//			LocalDateTime startTime = LocalDateTime.now();
-//			log.info("submitGradingInput Enpoint Started at " + startTime);
-//			final Optional<Transaction> optionalTransactionById = transactionRespository
-//					.findByTransactionId(gradingSubmitRequest.getTransactionId());
-//			if (optionalTransactionById.isPresent()) {
-//				final Transaction transactionById = optionalTransactionById.get();
-//				log.debug("Transaction found: " + transactionById);
-//				transactionById.setGrade(new Grade(gradingSubmitRequest.getGradeId()));
-//				transactionById.setElectricalDefectCode(
-//						new ElectricalDefectCode(gradingSubmitRequest.getElectricalDefectId()));
-//				transactionById.setElDefectLocation(gradingSubmitRequest.getElectricalDefectLocation());
-//				transactionById.setIsTableUpdated(true);
-//				transactionById.setVisualDefectCode(new VisualDefectCode(gradingSubmitRequest.getVisualDefectId()));
-//				transactionById.setVisualDefectLocation(gradingSubmitRequest.getVisualDefectLocation());
-//				transactionById.setRemark1(gradingSubmitRequest.getRemark1());
-//				transactionById.setRemark2(gradingSubmitRequest.getRemark2());
-//				transactionById.setIsCompleted(true);
-//				transactionById.setIsReviewed(false);
-//				transactionRespository.save(transactionById);
-//				final GradingSubmitApiResponse gradingSubmitApiResponse = new GradingSubmitApiResponse(
-//						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK, "Transaction submitted", false);
-//				log.info("Transaction updated, sending response: " + gradingSubmitApiResponse.getModuleSerialNumber());
-//				LocalDateTime endTime = LocalDateTime.now();
-//				long diff = ChronoUnit.SECONDS.between(startTime, endTime);
-//				log.info(diff + " s :<<end>>submitGradingInput<<end>>");
-//				log.info("<<end>>submitGradingInput<<end>>");
-//				return gradingSubmitApiResponse;
-//			} else {
-//				GradingSubmitApiResponse responseToSend = new GradingSubmitApiResponse(
-//						gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.NOT_FOUND,
-//						"Transaction Already Submitted", true);
-//				return responseToSend;
-//			}
-//		} catch (final Exception e) {
-//			log.error("Exception in submitGradingInput: ", e);
-//		}
-//		log.info("Transaction not found for: " + gradingSubmitRequest);
-//		return new GradingSubmitApiResponse(gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.NOT_FOUND,
-//				"Transaction not found", true);
-//	}
+
 
 	@Transactional
 	public GradingSubmitApiResponse updateRejectedTransaction(GradingSubmitRequest gradingSubmitRequest) {

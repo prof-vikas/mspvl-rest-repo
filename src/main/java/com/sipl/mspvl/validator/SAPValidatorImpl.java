@@ -191,7 +191,7 @@ public class SAPValidatorImpl implements SAPValidator {
 	            log.warn("Invalid response received from SAP: {}", apiResponse);  
 	            commonInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(apiResponse.getBody().getD()));  
 	            commonInterface.setResponseTimestamp(LocalDateTime.now());  
-	            commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
+	            commonInterface.setStatus(RequestStatus.SUCCESSFUL);  
 	            commonInterfaceRepository.save(commonInterface);  
 	            return apiResponse.getBody(); // Return null if the response is not valid  
 	        }  
@@ -249,7 +249,7 @@ public class SAPValidatorImpl implements SAPValidator {
 		commonInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(commonInterface.getRequestUrl()));
 		commonInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
 		commonInterface.setClassName(this.getClass().getSimpleName());
-		commonInterface.setRequestId(SolarInterfaceUtil.generateRequestId("SE"));
+		commonInterface.setRequestId(SolarInterfaceUtil.generateRequestId("SAP"));
 		setAuditFieldsForSAP(commonInterface);
 		return commonInterfaceRepository.save(commonInterface);
 	}
