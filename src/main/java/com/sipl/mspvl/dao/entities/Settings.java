@@ -32,4 +32,7 @@ public class Settings {
 
 	@Column(name = "url")
 	private String url;
+	
+	@Column(name = "enabled")
+	private boolean enabled;
 }
