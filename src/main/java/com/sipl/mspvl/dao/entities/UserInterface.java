@@ -34,18 +34,21 @@ public class UserInterface {
 	@Column(name = "id")
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
-	
+
 	@Column(name = "login_time")
 	private LocalDateTime loginTime;
-	
+
 	@Column(name = "logout_time")
 	private LocalDateTime logoutTime;
-	
+
 	@ManyToOne(cascade = CascadeType.ALL)
 	@JoinColumn(name = "user_id")
 	@Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
 	private User user;
-	
+
 	@Column(name = "deviceName")
 	private String deviceName;
+
+	@Column(name = "ip_address")
+	private String ipAddress;
 }

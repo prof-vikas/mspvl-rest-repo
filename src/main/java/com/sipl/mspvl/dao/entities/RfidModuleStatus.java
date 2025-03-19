@@ -1,5 +1,7 @@
 package com.sipl.mspvl.dao.entities;
 
+import java.time.LocalDateTime;
+
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -26,4 +28,10 @@ public class RfidModuleStatus {
 
 	@Column(name = "rfid_status")
 	private Boolean rfidStatus;
+
+	@Column(name = "modified_by")
+	private String modifiedBy;
+
+	@Column(name = "modified_time")
+	private LocalDateTime modifiedTime;
 }
