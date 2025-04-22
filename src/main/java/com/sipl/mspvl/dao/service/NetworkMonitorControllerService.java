@@ -21,6 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class NetworkMonitorControllerService {
 
+	@Autowired
+	private SunSimulatorRespository simulatorRespository;
 
 	@Autowired
 	private StoredProcedureService storedProcedureService;
@@ -70,12 +72,6 @@ public class NetworkMonitorControllerService {
 					log.debug("Sun Simulator: " + sunSimulator.getServerName() + " is offline");
 				}
 			} catch (final SunSimualtorOfflineException ssoe) {
-				log.error("Sun Simulator is offline: {} " , ssoe);
-				listOfOfflineSunSimulators.add(sunSimulator.getServerName());
-				log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
-			}
-			catch (final Exception ssoe) {
-				log.error("Exception occured : {} " , ssoe);
 				listOfOfflineSunSimulators.add(sunSimulator.getServerName());
 				log.error("Sun Simulator is offline: " + sunSimulator.getServerName());
 			}

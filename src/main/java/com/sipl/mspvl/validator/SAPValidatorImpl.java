@@ -5,30 +5,34 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import javax.persistence.EntityNotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.support.BasicAuthenticationInterceptor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.dao.entities.AuditEntity;
-import com.sipl.mspvl.dao.entities.SAPInterface;
-import com.sipl.mspvl.dao.entities.SAPInterfaceErrorLogEntity;
+import com.sipl.mspvl.dao.entities.CommonInterface;
+import com.sipl.mspvl.dao.entities.ErrorLogEntity;
+import com.sipl.mspvl.dao.entities.RequestType;
 import com.sipl.mspvl.dao.entities.SunSimulator;
 import com.sipl.mspvl.dao.entities.Transaction;
 import com.sipl.mspvl.dao.entities.User;
-import com.sipl.mspvl.dao.repositories.SAPInterfaceErrorLogEntityRepository;
-import com.sipl.mspvl.dao.repositories.SAPInterfaceRepository;
+import com.sipl.mspvl.dao.repositories.CommonInterfaceRepository;
+import com.sipl.mspvl.dao.repositories.ErrorLogEntityRepository;
+import com.sipl.mspvl.dao.repositories.RequestTypeRepository;
 import com.sipl.mspvl.dao.repositories.TransactionRespository;
 import com.sipl.mspvl.enums.ErrorStatusCodes;
 import com.sipl.mspvl.enums.ModeOfTransaction;
 import com.sipl.mspvl.enums.RequestStatus;
+import com.sipl.mspvl.enums.RequestTypeEnum;
 import com.sipl.mspvl.mappers.ModuleScanResponseMapper;
 import com.sipl.mspvl.mappers.TransactionMapper;
 import com.sipl.mspvl.models.SunSimulatorModuleTransaction;
@@ -50,7 +54,10 @@ public class SAPValidatorImpl implements SAPValidator {
 	private TransactionMapper transactionMapper;
 
 	@Autowired
-	private SAPInterfaceRepository sapInterfaceRepository;
+	private CommonInterfaceRepository commonInterfaceRepository;
+	
+	@Autowired
+	private RequestTypeRepository requestTypeRepository;
 
 	@Value("${folder.path}")
 	private String baseFolder;
@@ -71,7 +78,7 @@ public class SAPValidatorImpl implements SAPValidator {
 
 	private final RestTemplate restTemplate;
 
-	private final SAPInterfaceErrorLogEntityRepository interfaceErrorLogEntityRepository;
+	private final ErrorLogEntityRepository errorLogEntityRepository;
 
 	private final ModuleScanResponseMapper moduleScanResponseMapper;
 	
@@ -80,11 +87,11 @@ public class SAPValidatorImpl implements SAPValidator {
 	private final IncomingMessageParser incomingMessageParser;
 
 	public SAPValidatorImpl(IncomingMessageParser incomingMessageParser,@Qualifier("sapRestTemplate") RestTemplate restTemplate,
-			SAPInterfaceErrorLogEntityRepository interfaceErrorLogEntityRepository,
+			ErrorLogEntityRepository interfaceErrorLogEntityRepository,
 			ModuleScanResponseMapper moduleScanResponseMapper, TransactionRespository transactionRespository) {
 		this.incomingMessageParser = incomingMessageParser;
 		this.restTemplate = restTemplate;
-		this.interfaceErrorLogEntityRepository = interfaceErrorLogEntityRepository;
+		this.errorLogEntityRepository = interfaceErrorLogEntityRepository;
 		this.moduleScanResponseMapper = moduleScanResponseMapper;
 		this.transactionRespository = transactionRespository;
 	}
@@ -151,8 +158,8 @@ public class SAPValidatorImpl implements SAPValidator {
 	}  
 
 	private SAPApiResponse checkHUCreatedOrNotByCallingSAPApi(String barcode) throws JsonProcessingException {  
-	    SAPInterface sapInterface = new SAPInterface();  
-	    SAPInterfaceErrorLogEntity errorLogEntity = new SAPInterfaceErrorLogEntity();  
+		CommonInterface commonInterface = new CommonInterface();  
+		ErrorLogEntity errorLogEntity = new ErrorLogEntity();  
 	    try {  
 	        log.info("GradingUiFacadeService :: checkHUCreatedOrNotByCallingSAPApi:: Start :: Barcode: {}", barcode);  
 //	        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();  
@@ -166,56 +173,63 @@ public class SAPValidatorImpl implements SAPValidator {
 	        }  
 	        log.info("SAP Calling URL: {}", sapCallingURL);  
 	        log.info("Registering Interface Information");  
-	        sapInterface.setRequestUrl(sapCallingURL);  
-	        sapInterface = registerInterfaceInformationForSAP(sapInterface);  
+	        commonInterface.setRequestUrl(sapCallingURL);  
+	        commonInterface.setRequestType(checkRequestTypeExist(RequestTypeEnum.SAP_HU_API_CALL.getRequestTypeId()));
+	        commonInterface = registerInterfaceInformationForSAP(commonInterface);  
+	        commonInterface.setBarcode(barcode);
 	        log.info("Getting response from SAP");  
 	        ResponseEntity<SAPApiResponse> apiResponse = restTemplate.exchange(sapCallingURL, HttpMethod.GET, null, SAPApiResponse.class);  
 	        
 	        if (apiResponse != null && apiResponse.getBody().getD().get__metadata() != null) {  
 	            log.info("Received valid response from SAP: {}", apiResponse.getBody());  
-	            sapInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(apiResponse.getBody().getD()));  
-	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
-	            sapInterface.setStatus(RequestStatus.SUCCESSFUL);  
-	            sapInterfaceRepository.save(sapInterface);  
+	            commonInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(apiResponse.getBody().getD()));  
+	            commonInterface.setResponseTimestamp(LocalDateTime.now());  
+	            commonInterface.setStatus(RequestStatus.SUCCESSFUL);  
+	            commonInterfaceRepository.save(commonInterface);  
 	            return apiResponse.getBody();  
 	        } else {  
 	            log.warn("Invalid response received from SAP: {}", apiResponse);  
-	            sapInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(apiResponse.getBody().getD()));  
-	            sapInterface.setResponseTimestamp(LocalDateTime.now());  
-	            sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);  
-	            sapInterfaceRepository.save(sapInterface);  
+	            commonInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(apiResponse.getBody().getD()));  
+	            commonInterface.setResponseTimestamp(LocalDateTime.now());  
+	            commonInterface.setStatus(RequestStatus.SUCCESSFUL);  
+	            commonInterfaceRepository.save(commonInterface);  
 	            return apiResponse.getBody(); // Return null if the response is not valid  
 	        }  
 	    } catch (RestClientException ve) {  
 	        log.error("SAP API Not Reachable: {} ", ve.getMessage(), ve);  
-	        handleExceptionForSap(sapInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE, ErrorStatusCodes.SERVICE_NOT_AVIALABLE);  
-	        sapInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(ve));  
-	        sapInterface.setResponseTimestamp(LocalDateTime.now());  
-	        sapInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);  
+	        handleExceptionForSap(commonInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE, ErrorStatusCodes.SERVICE_NOT_AVIALABLE);  
+	        commonInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(ve));  
+	        commonInterface.setResponseTimestamp(LocalDateTime.now());  
+	        commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);  
 	    }  catch (Exception e) {
 			log.error("An unexpected error occurred while calling SAP API: {}", e.getMessage(), e);
-			handleExceptionForSap(sapInterface, errorLogEntity, e, HttpStatus.INTERNAL_SERVER_ERROR,
+			handleExceptionForSap(commonInterface, errorLogEntity, e, HttpStatus.INTERNAL_SERVER_ERROR,
 					ErrorStatusCodes.UNKNOWN_ERROR);
-			sapInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(e));
-			sapInterface.setResponseTimestamp(LocalDateTime.now());
-			sapInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
+			commonInterface.setResponseObject(incomingMessageParser.parseObjectToJsonString(e));
+			commonInterface.setResponseTimestamp(LocalDateTime.now());
+			commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
 		}
-		sapInterfaceRepository.save(sapInterface);
+		commonInterfaceRepository.save(commonInterface);
 		return null;
 	}
 
-	private InterfaceApiResponse handleExceptionForSap(SAPInterface simulatorInterface,
-			SAPInterfaceErrorLogEntity errorLogEntity, Exception ex, HttpStatus statusCode,
+	private RequestType checkRequestTypeExist(int requestTypeId) {
+		return requestTypeRepository.findByRequestTypeId(requestTypeId)
+				.orElseThrow(() -> new EntityNotFoundException("RequestType with ID " + requestTypeId + " not found"));
+	}
+
+	private InterfaceApiResponse handleExceptionForSap(CommonInterface simulatorInterface,
+			ErrorLogEntity errorLogEntity, Exception ex, HttpStatus statusCode,
 			ErrorStatusCodes errorCode) {
 		log.info("Handling Exception");
 		InterfaceApiResponse interfaceApiResponse = new InterfaceApiResponse(statusCode, ex.getMessage(), true);
 		logErrorForSap(errorLogEntity, simulatorInterface.getRequestId(), ex, errorCode);
-		List<SAPInterfaceErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
-		simulatorInterface.setSAPInterfaceErrorLogEntityIds(errorLogEntities);
+		List<ErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
+		simulatorInterface.setErrorLogEntityIds(errorLogEntities);
 		return interfaceApiResponse;
 	}
 
-	private void logErrorForSap(SAPInterfaceErrorLogEntity errorLogEntity, String requestId, Exception ex,
+	private void logErrorForSap(ErrorLogEntity errorLogEntity, String requestId, Exception ex,
 			ErrorStatusCodes errorCode) {
 		log.info("Logging Error");
 		errorLogEntity.setMessage(ex.getMessage());
@@ -224,26 +238,26 @@ public class SAPValidatorImpl implements SAPValidator {
 		errorLogEntity.setErrorStatusCode(errorCode);
 		errorLogEntity.setClassName(this.getClass().getSimpleName());
 		SolarInterfaceUtil.setAuditFieldsForSAP(errorLogEntity);
-		interfaceErrorLogEntityRepository.save(errorLogEntity);
-		SAPInterface sapInterface = new SAPInterface();
-		List<SAPInterfaceErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
-		sapInterface.setSAPInterfaceErrorLogEntityIds(errorLogEntities);
+		errorLogEntityRepository.save(errorLogEntity);
+		CommonInterface commonInterface = new CommonInterface();
+		List<ErrorLogEntity> errorLogEntities = Collections.singletonList(errorLogEntity);
+		commonInterface.setErrorLogEntityIds(errorLogEntities);
 
 	}
-	private SAPInterface registerInterfaceInformationForSAP(SAPInterface sapInterface) throws JsonProcessingException {
+	private CommonInterface registerInterfaceInformationForSAP(CommonInterface commonInterface) throws JsonProcessingException {
 		log.info("Registering Interface Information");
-		sapInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(sapInterface.getRequestUrl()));
-		sapInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
-		sapInterface.setClassName(this.getClass().getSimpleName());
-		sapInterface.setRequestId(SolarInterfaceUtil.generateRequestId("SE"));
-		setAuditFieldsForSAP(sapInterface);
-		return sapInterfaceRepository.save(sapInterface);
+		commonInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(commonInterface.getRequestUrl()));
+		commonInterface.setStatus(RequestStatus.REQUEST_RECEIVED);
+		commonInterface.setClassName(this.getClass().getSimpleName());
+		commonInterface.setRequestId(SolarInterfaceUtil.generateRequestId("SAP"));
+		setAuditFieldsForSAP(commonInterface);
+		return commonInterfaceRepository.save(commonInterface);
 	}
 
-	private void setAuditFieldsForSAP(SAPInterface sapInterface) {
+	private void setAuditFieldsForSAP(CommonInterface commonInterface) {
 		AuditEntity auditEntity = new AuditEntity();
 		SolarInterfaceUtil.setAuditFields(auditEntity);
-		sapInterface.setAuditEntity(auditEntity);
+		commonInterface.setAuditEntity(auditEntity);
 	}
 }
 
