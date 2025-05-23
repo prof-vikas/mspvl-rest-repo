@@ -93,6 +93,7 @@ import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.validator.SAPValidator;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
+import com.sipl.mspvl.validator.framework.impl.SapProcessingService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -211,6 +212,9 @@ public class GradingUiFacadeService {
 	
 	@Autowired
 	private ElectricalDefectCodeRespository electricalDefectCodeRespository;
+	
+	 @Autowired
+	 private SapProcessingService sapProcessingService;
 	
 	@Autowired
 	private VisualDefectCodeRespository visualDefectCodeRespository;
@@ -669,17 +673,19 @@ public class GradingUiFacadeService {
 					return new GradingSubmitApiResponse(gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK,
 							"Transaction submitted successfully", false);
 				}
-				ResponseEntity<String> sapResponse = callSapApi(jsonPayload, settings);
-				commonInterface.setRequestUrl(settings.getUrl());
-				if (sapResponse.getStatusCode().is2xxSuccessful()) {
-					commonInterface.setIsPosted(true);
-				} else {
-					log.warn("SAP API call failed. Setting status as PENDING.");
-					commonInterface.setResponseObject("Failed to call SAP API: " + sapResponse.getBody());
-					commonInterface.setIsPosted(false);
-				}
-				processSapApiResponse(sapResponse, commonInterface);
-				commonInterfaceRepository.save(commonInterface);
+				//call to SAP API Via Aysnc
+				sapProcessingService.callSapApi(jsonPayload, settings,commonInterface);
+//				ResponseEntity<String> sapResponse = callSapApi(jsonPayload, settings);
+//				commonInterface.setRequestUrl(settings.getUrl());
+//				if (sapResponse.getStatusCode().is2xxSuccessful()) {
+//					commonInterface.setIsPosted(true);
+//				} else {
+//					log.warn("SAP API call failed. Setting status as PENDING.");
+//					commonInterface.setResponseObject("Failed to call SAP API: " + sapResponse.getBody());
+//					commonInterface.setIsPosted(false);
+//				}
+//				processSapApiResponse(sapResponse, commonInterface);
+//				commonInterfaceRepository.save(commonInterface);
 				log.info("Transaction processed successfully for module serial number: {}",
 						gradingSubmitRequest.getModuleSerialNumber());
 				return new GradingSubmitApiResponse(gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK,
@@ -726,27 +732,26 @@ public class GradingUiFacadeService {
 		transaction.setIsReviewed(false);
 	}
 
-	public ResponseEntity<String> callSapApi(String jsonPayload, Settings settings) {
-		log.info("Preparing to call SAP API with settingsKey: {}", settings);
-
-		if (settings == null) {
-			log.error("Settings not found for key: {}", settings);
-			throw new IllegalArgumentException("Settings not found for key: " + settings);
-		}
-		String url = settings.getUrl();
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<String> requestEntity = new HttpEntity<>(jsonPayload, headers);
-
-		log.info("Calling SAP API at URL: {}", url);
-		try {
-			return restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
-		} catch (RestClientException ex) {
-			log.error("SAP API call failed for URL: {}. Error: {}", url, ex.getMessage());
-			return new ResponseEntity<>("SAP API call failed", HttpStatus.SERVICE_UNAVAILABLE);
-		}
-
-	}
+//	public ResponseEntity<String> callSapApi(String jsonPayload, Settings settings) {
+//		log.info("Preparing to call SAP API with settingsKey: {}", settings);
+//
+//		if (settings == null) {
+//			log.error("Settings not found for key: {}", settings);
+//			throw new IllegalArgumentException("Settings not found for key: " + settings);
+//		}
+//		String url = settings.getUrl();
+//		HttpHeaders headers = new HttpHeaders();
+//		headers.setContentType(MediaType.APPLICATION_JSON);
+//		HttpEntity<String> requestEntity = new HttpEntity<>(jsonPayload, headers);
+//
+//		log.info("Calling SAP API at URL: {}", url);
+//		try {
+//			return restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
+//		} catch (RestClientException ex) {
+//			log.error("SAP API call failed for URL: {}. Error: {}", url, ex.getMessage());
+//			return new ResponseEntity<>("SAP API call failed", HttpStatus.SERVICE_UNAVAILABLE);
+//		}
+//	}
 
 	private void processSapApiResponse(ResponseEntity<String> sapResponse, CommonInterface commonInterface) {
 		log.info("Processing SAP API response with status code: {}", sapResponse.getStatusCode());
