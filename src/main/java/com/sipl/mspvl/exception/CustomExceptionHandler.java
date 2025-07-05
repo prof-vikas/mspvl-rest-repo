@@ -1,5 +1,8 @@
 package com.sipl.mspvl.exception;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -57,6 +60,14 @@ public class CustomExceptionHandler {
 		ResponseEntity<ApiResponse> apiReponse = new ResponseEntity<ApiResponse>(
 				new ApiResponse("Your device has been rejeted, please contact the admin.", HttpStatus.REQUEST_TIMEOUT, true), HttpStatus.OK);
 		return apiReponse;
+	}
+	
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<Map<String, String>> handleIllegalArgument(IllegalArgumentException ex) {
+		log.info("Invalid input: {}", ex.getMessage());
+		Map<String, String> response = new HashMap<>();
+		response.put("error", "Invalid request parameters.");
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 	
 	@ExceptionHandler(value = { Exception.class })
