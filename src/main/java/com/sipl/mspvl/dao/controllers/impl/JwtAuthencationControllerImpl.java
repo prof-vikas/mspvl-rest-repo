@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,6 +18,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sipl.mspvl.dao.controllers.JwtAuthencationController;
@@ -32,6 +35,7 @@ import com.sipl.mspvl.mappers.DeviceMasterMapper;
 import com.sipl.mspvl.mappers.UserMapper;
 import com.sipl.mspvl.request.JwtRequest;
 import com.sipl.mspvl.response.JwtAuthResponse;
+import com.sipl.mspvl.response.JwtTokenResponseDTO;
 import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.utilites.JwtTokenHelper;
 import com.sipl.mspvl.utilites.RedisUserDetailsCacheService;
@@ -71,6 +75,9 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 
 	@Value("${session.timeout}")
 	private long sessionTimeOut;
+	
+	@Value("${rbac.url}")
+	private String rbacUrl;
 
 	@Autowired
 	private IncomingMessageParser incomingMessageParser;
@@ -92,7 +99,7 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 	// change naming convention to userID
 	// Remove userPassword
 	@Override
-	public JwtAuthResponse createAuthenticationToken(@RequestBody JwtRequest request, HttpServletRequest httpRequest) {
+	public ResponseEntity<JwtTokenResponseDTO> createAuthenticationToken(@RequestBody JwtRequest request, HttpServletRequest httpRequest) {
 		// Load user details from the UserDetailsService
 		try {
 			log.info("Jwt Request is {} ", request);
@@ -109,7 +116,10 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 					message = "User is already logged in from another device. Please logout first or wait for the session to expire "
 							+ expirationTime + " seconds remaining.";
 				}
-				return new JwtAuthResponse(null, null, message, HttpStatus.UNAUTHORIZED, true);
+				return new ResponseEntity<JwtTokenResponseDTO>(
+                        new JwtTokenResponseDTO(message,
+                                HttpStatus.UNAUTHORIZED, true, null),
+                        HttpStatus.UNAUTHORIZED);
 			}
 			String clientIp = httpRequest.getRemoteAddr();
 			String xForwardedFor = httpRequest.getHeader("X-Forwarded-For");
@@ -120,31 +130,47 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 			// Retrieve the user entity from the database
 			Optional<User> optionalUser = userRespository.findByActiveUserName(request.getUserName());
 			if (!optionalUser.isPresent()) {
-				return new JwtAuthResponse(null, null, "Invalid UserName or Password..", HttpStatus.UNAUTHORIZED, true);
+				return new ResponseEntity<JwtTokenResponseDTO>(
+                        new JwtTokenResponseDTO("Invalid UserName or Password..",
+                                HttpStatus.UNAUTHORIZED, true, null),
+                        HttpStatus.UNAUTHORIZED);
 			}
 			User user = optionalUser.get();
 			if (isUserBlocked(user)) {
-				return new JwtAuthResponse(null, null,
-						"Your account is blocked until " + user.getAccountLockedUntil() + ". Please try again later.",
-						HttpStatus.UNAUTHORIZED, true);
+				return new ResponseEntity<JwtTokenResponseDTO>(
+                        new JwtTokenResponseDTO("Your account is blocked until " + user.getAccountLockedUntil() + ". Please try again later.",
+                                HttpStatus.UNAUTHORIZED, true, null),
+                        HttpStatus.UNAUTHORIZED);
 			}
-			JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
+			//TODO
+			//Call RBAC
+			String fullUrl = UriComponentsBuilder.fromHttpUrl(rbacUrl)
+				    .queryParam("username", request.getUserName())
+				    .queryParam("password", request.getPassword())
+				    .toUriString();
+
+				RestTemplate restTemplate = new RestTemplate();
+				ResponseEntity<JwtTokenResponseDTO> response = restTemplate.getForEntity(fullUrl, JwtTokenResponseDTO.class);
+				
+		    	JwtAuthResponse jwtResponse = authenticate(request.getUserName(), request.getPassword(),
 					optionalUser.get());
 
 			if (user.getRole().getId() == 2 && Boolean.FALSE.equals(request.getIsHht())) {
-				return new JwtAuthResponse(null, null,
-						"User with this role cannot access the web URL. Please use the HHT device.",
-						HttpStatus.UNAUTHORIZED, true);
+				return new ResponseEntity<JwtTokenResponseDTO>(
+                        new JwtTokenResponseDTO("User with this role cannot access the web URL. Please use the HHT device.",
+                                HttpStatus.UNAUTHORIZED, true, null),
+                        HttpStatus.UNAUTHORIZED);
 			}
 
 			if (!jwtResponse.isError()) {
 				if (request.getCaptchaValue() != null) {
 					if (!isCaptchaValid(request)) {
-						return new JwtAuthResponse(null, null, "Captcha is invalid", HttpStatus.UNAUTHORIZED, true);
+						return new ResponseEntity<JwtTokenResponseDTO>(
+		                        new JwtTokenResponseDTO("Captcha is invalid",
+		                                HttpStatus.OK, true, null),
+		                        HttpStatus.OK);
 					}
 				}
-				String token = jwtTokenHelper.generateToken(userDetails);
-
 //				storeUserSession(request.getUserName(), request);
 				UserDto userDto = userMapper.mapUserToUserDto(user);
 
@@ -168,12 +194,15 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							userDto.setPassword(null);
 							updateRequestSessionForAndroid(user, deviceMaster.getDeviceName(), clientIp);
 							storeUserSession(userDetails.getUsername(), request);
-							return new JwtAuthResponse(token, userDto, "Authentication successful", HttpStatus.OK,
-									false);
+							return new ResponseEntity<JwtTokenResponseDTO>(
+			                         new JwtTokenResponseDTO("Login successful", HttpStatus.OK, false,
+			                        		 response.getBody().getUserDetailsWithMenuApiListDTO()),
+			                         HttpStatus.OK);
 						} else {
-							return new JwtAuthResponse(null, null,
-									"Please get your " + deviceMaster.getDeviceName() + " approved from the admin.",
-									HttpStatus.OK, true);
+							return new ResponseEntity<JwtTokenResponseDTO>(
+			                        new JwtTokenResponseDTO("Please get your " + deviceMaster.getDeviceName() + " approved from the admin.",
+			                                HttpStatus.OK, true, null),
+			                        HttpStatus.OK);
 						}
 					} else {
 						DeviceMaster deviceMaster = new DeviceMaster();
@@ -185,27 +214,43 @@ public class JwtAuthencationControllerImpl implements JwtAuthencationController 
 							DeviceMaster save = deviceRepository.save(deviceMaster);
 							save.setDeviceName(projectName + "Device_" + save.getDeviceId());
 							DeviceMaster saveDeviceId = deviceRepository.save(save);
-							return new JwtAuthResponse(null, null, "Please get your device "
-									+ saveDeviceId.getDeviceName() + " approved from the admin.", HttpStatus.OK, true);
+							return new ResponseEntity<JwtTokenResponseDTO>(
+			                        new JwtTokenResponseDTO("Please get your device "
+											+ saveDeviceId.getDeviceName() + " approved from the admin.",
+			                                HttpStatus.OK, true, null),
+			                        HttpStatus.OK);
 						} catch (DataIntegrityViolationException e) {
-							return new JwtAuthResponse(null, null, "Your Device id should be unique.",
-									HttpStatus.CONFLICT, true);
+							return new ResponseEntity<JwtTokenResponseDTO>(
+			                        new JwtTokenResponseDTO("Your Device id should be unique.",
+			                                HttpStatus.CONFLICT, true, null),
+			                        HttpStatus.CONFLICT);
 						}
 					}
 				}
 				updateRequestSession(request, user, clientIp);
 				storeUserSession(userDetails.getUsername(), request);
-				return new JwtAuthResponse(token, userMapper.mapUserToUserDto(user), "Authentication successful",
-						HttpStatus.OK, false);
+				return new ResponseEntity<JwtTokenResponseDTO>(
+                        new JwtTokenResponseDTO("Login successful", HttpStatus.OK, false,
+                       		 response.getBody().getUserDetailsWithMenuApiListDTO()),
+                        HttpStatus.OK);
 			}
 		} catch (BadCredentialsException | UsernameNotFoundException e) {
 			log.error("UsernameNotFound Exception ", e);
-			return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+			return new ResponseEntity<JwtTokenResponseDTO>(
+                    new JwtTokenResponseDTO("Invalid UserName or Password",
+                            HttpStatus.UNAUTHORIZED, true, null),
+                    HttpStatus.UNAUTHORIZED);
 		} catch (Exception e) {
 			log.error("Exception ", e);
-			return new JwtAuthResponse(null, null, "Exception " + e.getMessage(), HttpStatus.UNAUTHORIZED, true);
+			return new ResponseEntity<JwtTokenResponseDTO>(
+                    new JwtTokenResponseDTO("Exception " + e.getMessage(),
+                            HttpStatus.UNAUTHORIZED, true, null),
+                    HttpStatus.UNAUTHORIZED);
 		}
-		return new JwtAuthResponse(null, null, "Invalid UserName or Password", HttpStatus.UNAUTHORIZED, true);
+		return new ResponseEntity<JwtTokenResponseDTO>(
+                new JwtTokenResponseDTO("Invalid UserName or Password",
+                        HttpStatus.UNAUTHORIZED, true, null),
+                HttpStatus.UNAUTHORIZED);
 	}
 
 	private void updateRequestSessionForAndroid(User user, String deviceName, String clientIp) {
