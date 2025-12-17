@@ -93,7 +93,6 @@ import com.sipl.mspvl.utilites.IncomingMessageParser;
 import com.sipl.mspvl.validator.SAPValidator;
 import com.sipl.mspvl.validator.framework.IPostSunSimValidator;
 import com.sipl.mspvl.validator.framework.IPreSunSimValidator;
-
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -212,6 +211,9 @@ public class GradingUiFacadeService {
 	@Autowired
 	private ElectricalDefectCodeRespository electricalDefectCodeRespository;
 	
+//	 @Autowired
+//	 private SapProcessingService sapProcessingService;
+	
 	@Autowired
 	private VisualDefectCodeRespository visualDefectCodeRespository;
 	private final RestTemplate restTemplate;
@@ -226,143 +228,277 @@ public class GradingUiFacadeService {
 	}
 
 	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
-			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
-		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");
-		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);
+	        ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
+	    log.info("fetchLatestSunSimulatorTransactionforBarcode for module line: {}", 
+	            moduleScanRequest.getModuleLineId());
 
-		// Additional logs
-		log.info("Fetching Sun Simulators for module line: {}, module line name: {}",
-				moduleScanRequest.getModuleLineId(), moduleScanRequest.getModuleLineName());
+	    List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
+	            .getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
+	                    moduleScanRequest.getModuleLineName());
 
-		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
-				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
-						moduleScanRequest.getModuleLineName());
-		log.info("Sun Simulator list for module line: {}, response: {}", moduleScanRequest.getModuleLineId(),
-				sunSimulatorsList);
+	    if (sunSimulatorsList.isEmpty()) {
+	        throw new SunSimualtorOfflineException("No Sun Simulators configured for this module line");
+	    }
 
-		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
-		List<String> listOfOfflineSunSimulators = new ArrayList<>();
-		CommonInterface commonInterface = new CommonInterface();
-		ErrorLogEntity errorLogEntity = new ErrorLogEntity();
-		log.info("Registering Interface Information");
-		log.info("Validating Request Dto");
-		// validationUtils.validateDto(moduleScanRequest);
-		log.info("Getting Sun Simulator Details from SP");
-		commonInterface
-				.setRequestType(checkRequestTypeExist(RequestTypeEnum.SUN_SIMULATOR_API_CALL.getRequestTypeId()));
-		commonInterface.setRequestId(moduleScanRequest.getRequestId());
-		commonInterface.setBarcode(moduleScanRequest.getModuleSerialNumber());
+	    List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
+	    List<String> listOfOfflineSunSimulators = new ArrayList<>();
+	    List<String> listOfNotFoundSunSimulators = new ArrayList<>();
+	    
+	    boolean foundInAnySimulator = false;
+	    boolean atLeastOneSimulatorOnline = false;
 
-		for (SunSimulator sunSimulator : sunSimulatorsList) {
-			try {
-				if (sunSimulator.isSunSimulatorOnline()) {
-					log.info("Calling stored procedure with ModuleSerialNumber: {}, SunSimulatorServerName: {}",
-							moduleScanRequest.getModuleSerialNumber(), sunSimulator.getServerName());
-					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
-							+ sunSimulator.getServerName();
-					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
-							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
-									sunSimulator.getServerName());
-					commonInterface.setRequestUrl(spRestUrl);
-					commonInterface.setRequestId(generateRequestId("SUN"));
-					commonInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(moduleScanRequest));
-					commonInterface = registerInterfaceInformation(commonInterface);
-					log.info("Response from SP: {}", sunSimulatorModuleTransaction);
-					if (null != sunSimulatorModuleTransaction) {
-						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
-						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
-						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
-						log.info("Sun Simulator Module Transaction added to the list: {}",
-								sunSimulatorModuleTransaction);
-						commonInterface.setResponseObject(
-								incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));
-						commonInterface.setResponseTimestamp(LocalDateTime.now());
-						commonInterface.setStatus(RequestStatus.SUCCESSFUL);
-					} else {
-						commonInterface.setResponseObject(
-								incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));
-						commonInterface.setResponseTimestamp(LocalDateTime.now());
-						commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-					}
-					commonInterfaceRepository.save(commonInterface);
-				} else {
-					listOfOfflineSunSimulators.add(sunSimulator.getName());
-					log.debug("Sun Simulator: {} is offline", sunSimulator.getName());
-				}
-				// continue;
-			} catch (ConstraintViolationException cve) {
-				log.error("Validation error: {}", cve.getMessage());
-				log.error("ConstraintViolationException occurred: {}", cve);
-				handleException(commonInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
-						ErrorStatusCodes.VALIDATION_ERROR);
-				commonInterface.setResponseTimestamp(LocalDateTime.now());
-				commonInterface.setStatus(RequestStatus.SEND_FAILED);
-				commonInterfaceRepository.save(commonInterface);
-				return Optional.empty();
-			} catch (SunSimualtorOfflineException ssoe) {
-				log.error("SunSimualtorOfflineException: {} ", ssoe.getMessage());
-				log.error("SunSimualtorOfflineException {} ", ssoe);
-				listOfOfflineSunSimulators.add(sunSimulator.getName());
-				handleException(commonInterface, errorLogEntity, ssoe, HttpStatus.EXPECTATION_FAILED,
-						ErrorStatusCodes.NOT_FOUND);
-				commonInterface.setResponseTimestamp(LocalDateTime.now());
-				commonInterface.setStatus(RequestStatus.SEND_FAILED);
-				commonInterfaceRepository.save(commonInterface);
-				log.error("Sun Simulator is offline: " + sunSimulator.getName());
-			} catch (DataIntegrityViolationException dive) {
-				log.error("Data integrity violation: {}", dive.getMessage());
-				log.error("DataIntegrityViolationException occurred: {}", dive);
-				handleException(commonInterface, errorLogEntity, dive, HttpStatus.INTERNAL_SERVER_ERROR,
-						ErrorStatusCodes.UNIQUE_KEY_ERROR);
-				commonInterface.setRequestId(null);
-				commonInterface.setResponseTimestamp(LocalDateTime.now());
-				commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
-				commonInterfaceRepository.save(commonInterface);
-				return Optional.empty();
-			} catch (RestClientException ve) {
-				log.error("SP API Not Reachable: {}", ve.getMessage());
-				log.error("RestClientException occurred: {}", ve);
-				handleException(commonInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE,
-						ErrorStatusCodes.SERVICE_NOT_AVIALABLE);
-				commonInterface.setResponseTimestamp(LocalDateTime.now());
-				commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
-				commonInterfaceRepository.save(commonInterface);
-				return Optional.empty();
-			} catch (Exception cve) {
-				log.error("Exception occured: {}", cve.getMessage());
-				log.error("Exception: {}", cve);
-				handleException(commonInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
-						ErrorStatusCodes.UNKNOWN_ERROR);
-				commonInterface.setResponseTimestamp(LocalDateTime.now());
-				commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
-				commonInterfaceRepository.save(commonInterface);
-				return Optional.empty();
-			}
-		}
+	    for (SunSimulator sunSimulator : sunSimulatorsList) {
+	        CommonInterface commonInterface = new CommonInterface();
+	        ErrorLogEntity errorLogEntity = new ErrorLogEntity();
+	        
+	        try {
+	            if (!sunSimulator.isSunSimulatorOnline()) {
+	                listOfOfflineSunSimulators.add(sunSimulator.getName());
+	                continue;
+	            }
+	            
+	            atLeastOneSimulatorOnline = true;
+	            
+	            final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
+	                    + sunSimulator.getServerName();
+	            
+	            commonInterface.setRequestType(checkRequestTypeExist(RequestTypeEnum.SUN_SIMULATOR_API_CALL.getRequestTypeId()));
+	            commonInterface.setRequestId(moduleScanRequest.getRequestId());
+	            commonInterface.setBarcode(moduleScanRequest.getModuleSerialNumber());
+	            commonInterface.setRequestUrl(spRestUrl);
+	            commonInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(moduleScanRequest));
+	            commonInterface = registerInterfaceInformation(commonInterface);
+	            
+	            SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
+	                    .getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
+	                            sunSimulator.getServerName());
+	            
+	            if (sunSimulatorModuleTransaction != null && 
+	                sunSimulatorModuleTransaction.getBarcode() != null &&
+	                sunSimulatorModuleTransaction.getBarcode().equals(moduleScanRequest.getModuleSerialNumber())) {
+	                
+	                foundInAnySimulator = true;
+	                sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
+	                sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
+	                sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
+	                
+	                commonInterface.setResponseObject(
+	                        incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));
+	                commonInterface.setResponseTimestamp(LocalDateTime.now());
+	                commonInterface.setStatus(RequestStatus.SUCCESSFUL);
+	                commonInterfaceRepository.save(commonInterface);
+	                
+	            } else {
+	                listOfNotFoundSunSimulators.add(sunSimulator.getName());
+	                commonInterface.setResponseObject("Module not found in this Sun Simulator");
+	                commonInterface.setResponseTimestamp(LocalDateTime.now());
+	                commonInterface.setStatus(RequestStatus.NOT_FOUND);
+	                commonInterfaceRepository.save(commonInterface);
+	            }
+	            
+	        } catch (SunSimualtorOfflineException ssoe) {
+	            listOfOfflineSunSimulators.add(sunSimulator.getName());
+	            handleException(commonInterface, errorLogEntity, ssoe, HttpStatus.EXPECTATION_FAILED,
+	                    ErrorStatusCodes.NOT_FOUND);
+	            commonInterface.setResponseTimestamp(LocalDateTime.now());
+	            commonInterface.setStatus(RequestStatus.SEND_FAILED);
+	            commonInterfaceRepository.save(commonInterface);
+	            
+	        } catch (RestClientException ve) {
+	            listOfOfflineSunSimulators.add(sunSimulator.getName());
+	            handleException(commonInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE,
+	                    ErrorStatusCodes.SERVICE_NOT_AVIALABLE);
+	            commonInterface.setResponseTimestamp(LocalDateTime.now());
+	            commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
+	            commonInterfaceRepository.save(commonInterface);
+	            
+	        } catch (Exception e) {
+	            handleException(commonInterface, errorLogEntity, e, HttpStatus.INTERNAL_SERVER_ERROR,
+	                    ErrorStatusCodes.UNKNOWN_ERROR);
+	            commonInterface.setResponseTimestamp(LocalDateTime.now());
+	            commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
+	            commonInterfaceRepository.save(commonInterface);
+	        }
+	    }
 
-		if (listOfOfflineSunSimulators.size() > 1)
-			throw new SunSimualtorOfflineException("Sun Simulators " + (String) listOfOfflineSunSimulators.get(0)
-					+ " and " + (String) listOfOfflineSunSimulators.get(1) + " are both offline");
-		if (listOfOfflineSunSimulators.size() == 1)
-			throw new SunSimualtorOfflineException(
-					"Sun Simulator " + (String) listOfOfflineSunSimulators.get(0) + " is offline");
+	    if (!atLeastOneSimulatorOnline) {
+	        String errorMessage;
+	        if (listOfOfflineSunSimulators.size() > 1) {
+	            errorMessage = String.format("All Sun Simulators (%s) are offline", 
+	                String.join(", ", listOfOfflineSunSimulators));
+	        } else {
+	            errorMessage = String.format("Sun Simulator %s is offline", 
+	                listOfOfflineSunSimulators.get(0));
+	        }
+	        log.error(errorMessage);
+	        throw new SunSimualtorOfflineException(errorMessage);
+	    }
 
-		if (sunSimulatorModuleTransactionList.isEmpty()) {
-			log.info("No transactions found for this module serial number. Saving only the ModuleSerialNumber.");
-			SunSimulatorModuleTransaction offlineTransaction = new SunSimulatorModuleTransaction();
-			offlineTransaction.setBarcode(moduleScanRequest.getModuleSerialNumber());
-			offlineTransaction.setRemark("No transactions found in any Sun Simulator");
-			sunSimulatorModuleTransactionList.add(offlineTransaction);
-		}
+	    if (!foundInAnySimulator) {
+	        String errorMessage;
+	        if (listOfNotFoundSunSimulators.size() > 1) {
+	            errorMessage = String.format("Module %s not found in any Sun Simulator. Checked in: %s", 
+	                moduleScanRequest.getModuleSerialNumber(), 
+	                String.join(", ", listOfNotFoundSunSimulators));
+	        } else if (listOfNotFoundSunSimulators.size() == 1) {
+	            errorMessage = String.format("Module %s not found in Sun Simulator: %s", 
+	                moduleScanRequest.getModuleSerialNumber(), 
+	                listOfNotFoundSunSimulators.get(0));
+	        } else {
+	            errorMessage = String.format("Module %s not found in any Sun Simulator", 
+	                moduleScanRequest.getModuleSerialNumber());
+	        }
+	        
+	        SunSimulatorModuleTransaction offlineTransaction = new SunSimulatorModuleTransaction();
+	        offlineTransaction.setBarcode(moduleScanRequest.getModuleSerialNumber());
+	        offlineTransaction.setRemark(errorMessage);
+	        sunSimulatorModuleTransactionList.add(offlineTransaction);
+	        
+	        return Optional.of(offlineTransaction);
+	    }
 
-		Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
-				.stream().max(Comparator.comparing(SunSimulatorModuleTransaction::getCreationTime,
-						Comparator.nullsLast(Comparator.naturalOrder())));
-
-		log.debug("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
-		return latestSunSimualtorTransaction;
-
+	    return sunSimulatorModuleTransactionList
+	            .stream().max(Comparator.comparing(SunSimulatorModuleTransaction::getCreationTime,
+	                    Comparator.nullsLast(Comparator.naturalOrder())));
 	}
+//	private Optional<SunSimulatorModuleTransaction> fetchLatestSunSimulatorTransactionForBarcode(
+//			ModuleScanRequest moduleScanRequest) throws SunSimualtorOfflineException {
+//		log.info("<<start>>fetchLatestSunSimulatorTransactionforBarcode<<start>>");
+//		log.debug("fetchLatestSunSimulatorTransactionforBarcode for scan request: : " + moduleScanRequest);
+//
+//		// Additional logs
+//		log.info("Fetching Sun Simulators for module line: {}, module line name: {}",
+//				moduleScanRequest.getModuleLineId(), moduleScanRequest.getModuleLineName());
+//
+//		List<SunSimulator> sunSimulatorsList = (List<SunSimulator>) this.sunSimulatorRespository
+//				.getSunSimulatorsByModuleLineId(moduleScanRequest.getModuleLineId().intValue(),
+//						moduleScanRequest.getModuleLineName());
+//		log.info("Sun Simulator list for module line: {}, response: {}", moduleScanRequest.getModuleLineId(),
+//				sunSimulatorsList);
+//
+//		List<SunSimulatorModuleTransaction> sunSimulatorModuleTransactionList = new ArrayList<>();
+//		List<String> listOfOfflineSunSimulators = new ArrayList<>();
+//		CommonInterface commonInterface = new CommonInterface();
+//		ErrorLogEntity errorLogEntity = new ErrorLogEntity();
+//		log.info("Registering Interface Information");
+//		log.info("Validating Request Dto");
+//		// validationUtils.validateDto(moduleScanRequest);
+//		log.info("Getting Sun Simulator Details from SP");
+//		commonInterface
+//				.setRequestType(checkRequestTypeExist(RequestTypeEnum.SUN_SIMULATOR_API_CALL.getRequestTypeId()));
+//		commonInterface.setRequestId(moduleScanRequest.getRequestId());
+//		commonInterface.setBarcode(moduleScanRequest.getModuleSerialNumber());
+//
+//		for (SunSimulator sunSimulator : sunSimulatorsList) {
+//			try {
+//				if (sunSimulator.isSunSimulatorOnline()) {
+//					log.info("Calling stored procedure with ModuleSerialNumber: {}, SunSimulatorServerName: {}",
+//							moduleScanRequest.getModuleSerialNumber(), sunSimulator.getServerName());
+//					final String spRestUrl = spresponse + "/scan/" + moduleScanRequest.getModuleSerialNumber() + "/"
+//							+ sunSimulator.getServerName();
+//					SunSimulatorModuleTransaction sunSimulatorModuleTransaction = storedProcedureService
+//							.getModuleTranscationForServer(moduleScanRequest.getModuleSerialNumber(),
+//									sunSimulator.getServerName());
+//					commonInterface.setRequestUrl(spRestUrl);
+//					commonInterface.setRequestId(generateRequestId("SUN"));
+//					commonInterface.setRequestObject(incomingMessageParser.parseObjectToJsonString(moduleScanRequest));
+//					commonInterface = registerInterfaceInformation(commonInterface);
+//					log.info("Response from SP: {}", sunSimulatorModuleTransaction);
+//					if (null != sunSimulatorModuleTransaction) {
+//						sunSimulatorModuleTransaction.setSunSimulatorName(sunSimulator.getName());
+//						sunSimulatorModuleTransaction.setSunSimulatorId(sunSimulator.getId().intValue());
+//						sunSimulatorModuleTransactionList.add(sunSimulatorModuleTransaction);
+//						log.info("Sun Simulator Module Transaction added to the list: {}",
+//								sunSimulatorModuleTransaction);
+//						commonInterface.setResponseObject(
+//								incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));
+//						commonInterface.setResponseTimestamp(LocalDateTime.now());
+//						commonInterface.setStatus(RequestStatus.SUCCESSFUL);
+//					} else {
+//						commonInterface.setResponseObject(
+//								incomingMessageParser.parseObjectToJsonString(sunSimulatorModuleTransaction));
+//						commonInterface.setResponseTimestamp(LocalDateTime.now());
+//						commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
+//					}
+//					commonInterfaceRepository.save(commonInterface);
+//				} else {
+//					listOfOfflineSunSimulators.add(sunSimulator.getName());
+//					log.debug("Sun Simulator: {} is offline", sunSimulator.getName());
+//				}
+//				// continue;
+//			} catch (ConstraintViolationException cve) {
+//				log.error("Validation error: {}", cve.getMessage());
+//				log.error("ConstraintViolationException occurred: {}", cve);
+//				handleException(commonInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
+//						ErrorStatusCodes.VALIDATION_ERROR);
+//				commonInterface.setResponseTimestamp(LocalDateTime.now());
+//				commonInterface.setStatus(RequestStatus.SEND_FAILED);
+//				commonInterfaceRepository.save(commonInterface);
+//				return Optional.empty();
+//			} catch (SunSimualtorOfflineException ssoe) {
+//				log.error("SunSimualtorOfflineException: {} ", ssoe.getMessage());
+//				log.error("SunSimualtorOfflineException {} ", ssoe);
+//				listOfOfflineSunSimulators.add(sunSimulator.getName());
+//				handleException(commonInterface, errorLogEntity, ssoe, HttpStatus.EXPECTATION_FAILED,
+//						ErrorStatusCodes.NOT_FOUND);
+//				commonInterface.setResponseTimestamp(LocalDateTime.now());
+//				commonInterface.setStatus(RequestStatus.SEND_FAILED);
+//				commonInterfaceRepository.save(commonInterface);
+//				log.error("Sun Simulator is offline: " + sunSimulator.getName());
+//			} catch (DataIntegrityViolationException dive) {
+//				log.error("Data integrity violation: {}", dive.getMessage());
+//				log.error("DataIntegrityViolationException occurred: {}", dive);
+//				handleException(commonInterface, errorLogEntity, dive, HttpStatus.INTERNAL_SERVER_ERROR,
+//						ErrorStatusCodes.UNIQUE_KEY_ERROR);
+//				commonInterface.setRequestId(null);
+//				commonInterface.setResponseTimestamp(LocalDateTime.now());
+//				commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
+//				commonInterfaceRepository.save(commonInterface);
+//				return Optional.empty();
+//			} catch (RestClientException ve) {
+//				log.error("SP API Not Reachable: {}", ve.getMessage());
+//				log.error("RestClientException occurred: {}", ve);
+//				handleException(commonInterface, errorLogEntity, ve, HttpStatus.SERVICE_UNAVAILABLE,
+//						ErrorStatusCodes.SERVICE_NOT_AVIALABLE);
+//				commonInterface.setResponseTimestamp(LocalDateTime.now());
+//				commonInterface.setStatus(RequestStatus.SERVICE_NOT_AVIALABLE);
+//				commonInterfaceRepository.save(commonInterface);
+//				return Optional.empty();
+//			} catch (Exception cve) {
+//				log.error("Exception occured: {}", cve.getMessage());
+//				log.error("Exception: {}", cve);
+//				handleException(commonInterface, errorLogEntity, cve, HttpStatus.EXPECTATION_FAILED,
+//						ErrorStatusCodes.UNKNOWN_ERROR);
+//				commonInterface.setResponseTimestamp(LocalDateTime.now());
+//				commonInterface.setStatus(RequestStatus.EXCEPTION_OCCURRED);
+//				commonInterfaceRepository.save(commonInterface);
+//				return Optional.empty();
+//			}
+//		}
+//
+//		if (listOfOfflineSunSimulators.size() > 1)
+//			throw new SunSimualtorOfflineException("Sun Simulators " + (String) listOfOfflineSunSimulators.get(0)
+//					+ " and " + (String) listOfOfflineSunSimulators.get(1) + " are both offline");
+//		if (listOfOfflineSunSimulators.size() == 1)
+//			throw new SunSimualtorOfflineException(
+//					"Sun Simulator " + (String) listOfOfflineSunSimulators.get(0) + " is offline");
+//
+//		if (sunSimulatorModuleTransactionList.isEmpty()) {
+//			log.info("No transactions found for this module serial number. Saving only the ModuleSerialNumber.");
+//			SunSimulatorModuleTransaction offlineTransaction = new SunSimulatorModuleTransaction();
+//			offlineTransaction.setBarcode(moduleScanRequest.getModuleSerialNumber());
+//			offlineTransaction.setRemark("No transactions found in any Sun Simulator");
+//			sunSimulatorModuleTransactionList.add(offlineTransaction);
+//		}
+//
+//		Optional<SunSimulatorModuleTransaction> latestSunSimualtorTransaction = sunSimulatorModuleTransactionList
+//				.stream().max(Comparator.comparing(SunSimulatorModuleTransaction::getCreationTime,
+//						Comparator.nullsLast(Comparator.naturalOrder())));
+//
+//		log.debug("Latest sun simulator transaction (optional): " + latestSunSimualtorTransaction);
+//		return latestSunSimualtorTransaction;
+//
+//	}
 
 	private CommonInterface registerInterfaceInformation(CommonInterface commonInterface) {
 		log.info("Registering Interface Information");
@@ -669,6 +805,8 @@ public class GradingUiFacadeService {
 					return new GradingSubmitApiResponse(gradingSubmitRequest.getModuleSerialNumber(), HttpStatus.OK,
 							"Transaction submitted successfully", false);
 				}
+				//call to SAP API Via Aysnc
+//				sapProcessingService.callSapApi(jsonPayload, settings,commonInterface);
 				ResponseEntity<String> sapResponse = callSapApi(jsonPayload, settings);
 				commonInterface.setRequestUrl(settings.getUrl());
 				if (sapResponse.getStatusCode().is2xxSuccessful()) {
@@ -745,7 +883,6 @@ public class GradingUiFacadeService {
 			log.error("SAP API call failed for URL: {}. Error: {}", url, ex.getMessage());
 			return new ResponseEntity<>("SAP API call failed", HttpStatus.SERVICE_UNAVAILABLE);
 		}
-
 	}
 
 	private void processSapApiResponse(ResponseEntity<String> sapResponse, CommonInterface commonInterface) {
